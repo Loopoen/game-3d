@@ -35,6 +35,7 @@ func begin(scene_id: String) -> void:
 
 		current = sc
 		var nxt: String = await sc.finished
+		Game.set_objectives([])
 		Audio.stop_all_loops(0.4)
 		if current != null:
 			current.queue_free()
@@ -49,6 +50,7 @@ func begin(scene_id: String) -> void:
 
 func abort() -> void:
 	running = false
+	Audio.stop_all_loops(0.0)
 	if current != null:
 		current.queue_free()
 		current = null

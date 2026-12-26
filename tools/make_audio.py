@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Tong hop am thanh (WAV 16-bit mono) cho game: mua, quat, con trung, dong co xe, tieng duc go..."""
+"""Tong hop am thanh (WAV 16-bit mono/stereo) cho game: mua, quat, nhac nen phong tro, con trung, dong co xe..."""
 import os
+import sys
+import wave
 import numpy as np
-from scipy.io import wavfile
 
 SR = 44100
-OUT = "/home/loopoen/game-3d/Assets/Audio"
+OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Assets", "Audio"))
 os.makedirs(OUT, exist_ok=True)
 
 
 def tvec(dur):
-    n = int(dur * SR)
+    n = int(round(dur * SR))
     return np.arange(n, dtype=np.float64) / SR, n
 
 
@@ -20,58 +21,422 @@ def pn(n, lo, hi, seed, slope=0.0, soft=0.25):
     w = rng.normal(0, 1, n)
     W = np.fft.rfft(w)
     f = np.fft.rfftfreq(n, 1.0 / SR)
-    H = np.zeros_like(f)
     lf = np.log2(np.maximum(f, 1.0))
     l0, l1 = np.log2(max(lo, 1.0)), np.log2(max(hi, 2.0))
-    up = np.clip((lf - (l0 - soft * (l1 - l0))) / max(1e-6, soft * (l1 - l0)), 0, 1)
-    dn = np.clip(((l1 + soft * (l1 - l0)) - lf) / max(1e-6, soft * (l1 - l0)), 0, 1)
+    span = max(1e-6, soft * (l1 - l0))
+    up = np.clip((lf - (l0 - span)) / span, 0, 1)
+    dn = np.clip(((l1 + span) - lf) / span, 0, 1)
     H = (up * dn) / np.maximum(f, 1.0) ** slope
     y = np.fft.irfft(W * H, n)
     return y / (np.max(np.abs(y)) + 1e-9)
 
 
+def pn_stereo(n, lo, hi, seed, slope=0.0, soft=0.25, width=0.55):
+    """Nhieu stereo tuan hoan (mid/side) cho khong gian rong tu nhien."""
+    a = pn(n, lo, hi, seed, slope=slope, soft=soft)
+    b = pn(n, lo, hi, seed + 1000, slope=slope, soft=soft)
+    mid = 0.5 * (a + b)
+    side = 0.5 * (a - b)
+    out = np.stack([mid + width * side, mid - width * side], axis=1)
+    return out / (np.sqrt(np.mean(out * out)) + 1e-9) * 0.25
+
+
+def lowpass_fft(x, cutoff, order=2.0):
+    """Loc thong thap zero-phase tuan hoan (khong gay click tai diem noi loop)."""
+    x = np.asarray(x, dtype=np.float64)
+    n = x.shape[0]
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    H = 1.0 / (1.0 + (f / max(cutoff, 1.0)) ** (2.0 * order))
+    if x.ndim == 1:
+        return np.fft.irfft(np.fft.rfft(x) * H, n)
+    return np.stack([np.fft.irfft(np.fft.rfft(x[:, ch]) * H, n) for ch in range(x.shape[1])], axis=1)
+
+
+def bandpass_fft(x, lo, hi, order=2.0):
+    """Loc thong dai zero-phase tuan hoan cho mang 1D hoac stereo (n, 2)."""
+    x = np.asarray(x, dtype=np.float64)
+    n = x.shape[0]
+    f = np.fft.rfftfreq(n, 1.0 / SR)
+    f_safe = np.maximum(f, 1e-3)
+    hp = 1.0 / (1.0 + (max(lo, 1.0) / f_safe) ** (2.0 * order))
+    lp = 1.0 / (1.0 + (f_safe / max(hi, 2.0)) ** (2.0 * order))
+    H = hp * lp
+    H[0] = 0.0
+    if x.ndim == 1:
+        return np.fft.irfft(np.fft.rfft(x) * H, n)
+    return np.stack([np.fft.irfft(np.fft.rfft(x[:, ch]) * H, n) for ch in range(x.shape[1])], axis=1)
+
+
+def circular_reverb(x, seed=900, rt60=2.2, wet=0.35, damp=2600.0):
+    """Reverb tich chap tuan hoan stereo de duoi vang vong lai muot ma qua diem loop."""
+    x = np.asarray(x, dtype=np.float64)
+    n = x.shape[0]
+    if x.ndim == 1:
+        x = np.stack([x, x], axis=1)
+    rng = np.random.default_rng(seed)
+    ir_len = min(n, int(rt60 * SR * 1.15))
+    tt = np.arange(ir_len, dtype=np.float64) / SR
+    decay = np.exp(-6.907755 * tt / max(rt60, 0.1))
+    # attack mem 8ms de khong bi go kim loai
+    att = np.clip(tt / 0.008, 0.0, 1.0)
+    ir = np.zeros((n, 2), dtype=np.float64)
+    for ch in range(2):
+        tail = rng.normal(0.0, 1.0, ir_len) * decay * att
+        ir[:ir_len, ch] = tail
+    # mot vai phan xa som (18-65 ms)
+    for d_ms, g, pan in [(19.0, 0.42, 0.30), (31.0, 0.34, 0.72), (46.0, 0.28, 0.42), (61.0, 0.22, 0.65)]:
+        idx = int(d_ms * 0.001 * SR)
+        if idx < n:
+            ir[idx, 0] += g * np.cos(pan * np.pi * 0.5) * 2.2
+            ir[idx, 1] += g * np.sin(pan * np.pi * 0.5) * 2.2
+    ir = lowpass_fft(ir, damp, order=1.8)
+    # chuan hoa nang luong IR theo RMS tuong duong dry
+    ir_norm = np.sqrt(np.mean(np.sum(ir * ir, axis=0))) + 1e-9
+    ir = ir / ir_norm
+    rev = np.zeros_like(x)
+    for ch in range(2):
+        X = np.fft.rfft(x[:, ch])
+        H = np.fft.rfft(ir[:, ch])
+        rev[:, ch] = np.fft.irfft(X * H, n)
+    return (1.0 - wet) * x + wet * rev
+
+
 def save(name, x, peak=0.85):
     x = np.asarray(x, dtype=np.float64)
+    if x.ndim == 1:
+        channels = 1
+    elif x.ndim == 2 and x.shape[1] == 2:
+        channels = 2
+    else:
+        raise ValueError(f"Unsupported audio shape for {name}: {x.shape}")
     m = np.max(np.abs(x))
     if m > 1e-9:
         x = x / m * peak
-    # fade 5ms dau/cuoi de tranh click voi am khong loop
-    data = (np.clip(x, -1, 1) * 32767).astype(np.int16)
-    wavfile.write(os.path.join(OUT, name), SR, data)
-    print("audio", name, "%.2fs" % (len(data) / SR))
+    pcm = (np.clip(x, -1.0, 1.0) * 32767.0).astype("<i2")
+    if channels == 2:
+        raw = pcm.reshape(-1).tobytes()
+    else:
+        raw = pcm.tobytes()
+    path = os.path.join(OUT, name)
+    with wave.open(path, "wb") as wf:
+        wf.setnchannels(channels)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes(raw)
+    print(f"audio {name} {x.shape[0] / SR:.2f}s {channels}ch")
 
 
 def env_exp(t, d):
     return np.exp(-t * d)
 
 
-def rain(dur=10.0, seed=1, with_rumble=False):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    y = 0.55 * pn(n, 500, 7000, seed, slope=0.35) + 0.45 * pn(n, 120, 1300, seed + 1, slope=0.9)
-    rng = np.random.default_rng(seed + 2)
-    drops = np.zeros(n)
-    for _ in range(int(dur * 28)):
-        t0 = rng.uniform(0, dur - 0.06)
-        f = rng.uniform(1400, 4200)
-        d = rng.uniform(0.008, 0.03)
-        L = int(0.07 * SR)
-        tt = np.arange(L) / SR
-        b = np.sin(2 * np.pi * f * tt) * np.exp(-tt / d) * rng.uniform(0.1, 0.35)
-        i = int(t0 * SR)
-        drops[i:i + L] += b[:max(0, min(L, n - i))]
-    y = y + 1.4 * drops
+def _noise_burst(rng, lo_f, hi_f, tau, max_samples=600, min_samples=220):
+    """Tao 1 hat mua bang nhieu loc thong dai tat nhanh (KHONG dung song sin)."""
+    L = int(np.clip(tau * 6.5 * SR, min_samples, max_samples))
+    tt = np.arange(L, dtype=np.float64) / SR
+    raw = rng.normal(0.0, 1.0, L)
+    # attack cuc nhanh 1-5 mau + tat ham mu tu nhien
+    att_n = int(rng.integers(2, 7))
+    env = np.exp(-tt / tau)
+    env[:att_n] *= np.linspace(0.0, 1.0, att_n)
+    b = raw * env
+    # loc thong dai FFT cho tung hat mua
+    f_lo = rng.uniform(lo_f, lo_f + 0.45 * (hi_f - lo_f))
+    f_hi = rng.uniform(f_lo + 300.0, hi_f)
+    b = bandpass_fft(b, f_lo, f_hi, order=1.8)
+    # cua so nho de tranh click o cuoi burst
+    fade = min(24, L // 4)
+    b[-fade:] *= np.linspace(1.0, 0.0, fade)
+    b[:2] *= np.array([0.0, 0.5])
+    peak = np.max(np.abs(b)) + 1e-9
+    return b / peak
+
+
+def rain(dur=16.0, seed=1, indoor=False, with_rumble=False):
+    t, n = tvec(dur)
+    rng = np.random.default_rng(seed + 10)
+
+    # Troi bien thien nhe tu nhien theo nhieu chu ky nguyen (khong bom sin don dieu)
+    drift = np.ones(n, dtype=np.float64)
+    for mult, amp in [(1, 0.036), (2, 0.024), (3, 0.015)]:
+        drift += amp * np.sin(2.0 * np.pi * mult * t / dur + rng.uniform(0.0, 2.0 * np.pi))
+
+    if indoor:
+        # Tieng mua ngoai cua so nghe tu ben trong phong tro: ro hat, diu am, khong bi um hay re
+        sheet = (
+            0.58 * pn_stereo(n, 240, 4200, seed, slope=0.72, soft=0.35, width=0.58)
+            + 0.19 * pn_stereo(n, 85, 520, seed + 1, slope=1.05, soft=0.35, width=0.34)
+        )
+        sheet = lowpass_fft(sheet, 3600.0, order=1.9)
+        sheet *= drift[:, None]
+
+        # Hat mua roi li ti ro rang hon (nhieu loc thong dai, khong dung song sin)
+        drops = np.zeros((n, 2), dtype=np.float64)
+        n_drops = int(dur * 95)
+        for _ in range(n_drops):
+            i = int(rng.integers(0, n))
+            tau = rng.uniform(0.0010, 0.0038)
+            b = _noise_burst(rng, 950.0, 4100.0, tau, max_samples=560, min_samples=180)
+            amp = rng.uniform(0.06, 0.22)
+            pan = rng.uniform(0.22, 0.80)
+            idx = (i + np.arange(len(b))) % n
+            drops[idx, 0] += b * amp * np.cos(pan * np.pi * 0.5)
+            drops[idx, 1] += b * amp * np.sin(pan * np.pi * 0.5)
+        drops = lowpass_fft(drops, 4100.0, order=1.8)
+
+        # Vai giot mua rot len cua kinh / mai ton (nghe tu nhien, tach bach voi tieng bass nhac nen)
+        taps = np.zeros((n, 2), dtype=np.float64)
+        n_taps = int(dur * 9)
+        for _ in range(n_taps):
+            i = int(rng.integers(0, n))
+            tau = rng.uniform(0.0024, 0.0058)
+            b = _noise_burst(rng, 480.0, 1750.0, tau, max_samples=950, min_samples=320)
+            amp = rng.uniform(0.08, 0.22)
+            pan = rng.uniform(0.32, 0.85)  # lech nhe ve phia cua so
+            idx = (i + np.arange(len(b))) % n
+            taps[idx, 0] += b * amp * np.cos(pan * np.pi * 0.5)
+            taps[idx, 1] += b * amp * np.sin(pan * np.pi * 0.5)
+
+        y = sheet + 1.05 * drops + 0.65 * taps
+    else:
+        # Mua ngoai troi: thoang, ro hat mua hon, giam tieng am duc
+        sheet = (
+            0.58 * pn_stereo(n, 260, 6200, seed, slope=0.62, soft=0.32, width=0.64)
+            + 0.20 * pn_stereo(n, 95, 780, seed + 1, slope=0.95, soft=0.32, width=0.38)
+        )
+        sheet *= drift[:, None]
+
+        drops = np.zeros((n, 2), dtype=np.float64)
+        n_drops = int(dur * 105)
+        for _ in range(n_drops):
+            i = int(rng.integers(0, n))
+            tau = rng.uniform(0.0009, 0.0034)
+            b = _noise_burst(rng, 1150.0, 6200.0, tau, max_samples=520, min_samples=180)
+            amp = rng.uniform(0.07, 0.24)
+            pan = rng.uniform(0.18, 0.82)
+            idx = (i + np.arange(len(b))) % n
+            drops[idx, 0] += b * amp * np.cos(pan * np.pi * 0.5)
+            drops[idx, 1] += b * amp * np.sin(pan * np.pi * 0.5)
+
+        y = sheet + 1.15 * drops
+
     if with_rumble:
-        y = y * 0.85 + 0.5 * pn(n, 35, 260, seed + 5, slope=1.3) * (0.7 + 0.3 * np.sin(2 * np.pi * (1 / dur) * t))
+        rumble_drift = 0.92 + 0.08 * np.sin(2.0 * np.pi * t / dur + 1.1)
+        rumble = pn_stereo(n, 70, 210, seed + 5, slope=1.25, soft=0.4, width=0.28)
+        y = y + 0.09 * rumble * rumble_drift[:, None]
+
+    # Lam mem dinh nhe, loc bo sub-bass duc de khong de len nhac nen
+    y = np.tanh(y * 1.15) / 1.08
+    y -= np.mean(y, axis=0, keepdims=True)
+    y = bandpass_fft(y, 90.0 if indoor else 100.0, 3850.0 if indoor else 7200.0, order=1.9)
     return y
 
 
-def fan(dur=4.0):
-    n = int(dur * SR)
-    t = np.arange(n) / SR
-    y = 0.10 * np.sin(2 * np.pi * 50 * t) + 0.07 * np.sin(2 * np.pi * 100 * t) + 0.03 * np.sin(2 * np.pi * 200 * t)
-    y += 0.55 * pn(n, 140, 900, 21, slope=0.8) * (0.45 + 0.55 * np.clip(np.sin(2 * np.pi * 12.5 * t), 0, 1) ** 2)
-    y += 0.12 * pn(n, 1800, 4200, 22, slope=0.3) * (0.6 + 0.4 * np.sin(2 * np.pi * 25 * t))
+def fan(dur=6.0):
+    t, n = tvec(dur)
+    air = pn_stereo(n, 95, 720, 21, slope=1.05, soft=0.35, width=0.25)
+    mod = 0.92 + 0.08 * np.sin(2.0 * np.pi * 16.0 * t)
+    whisper = 0.08 * pn_stereo(n, 700, 1900, 22, slope=0.90, soft=0.35, width=0.20)
+    hum = (0.035 * np.sin(2.0 * np.pi * 50.0 * t) + 0.018 * np.sin(2.0 * np.pi * 100.0 * t))[:, None]
+    y = air * mod[:, None] + whisper + hum
+    y = lowpass_fft(y, 2200.0, order=2.2)
+    y -= np.mean(y, axis=0, keepdims=True)
+    return y
+
+
+def city_traffic(dur=22.0):
+    """Tieng xe co ngoai duong xa vong vao phong tro dem mua (loop stereo 22s)."""
+    t, n = tvec(dur)
+    rng = np.random.default_rng(305)
+    # Nen pho dem am uot rat nho o xa
+    y = 0.16 * pn_stereo(n, 55, 320, 306, slope=1.25, soft=0.4, width=0.35)
+    # 4 luot xe may / o to luot qua mat duong uot o xa (vong tron modulo n)
+    passes = [
+        (2.5, 4.4, 0.22, 0.78, 92.0, 1.0, 0.42),   # xe may xa trai -> phai
+        (8.4, 5.6, 0.76, 0.24, 62.0, 0.65, 0.55),  # o to duong uot phai -> trai
+        (14.6, 4.0, 0.28, 0.72, 108.0, 1.1, 0.36), # xe tay ga xa
+        (19.2, 5.2, 0.70, 0.30, 54.0, 0.55, 0.48), # xe tai nho / o to xa
+    ]
+    for t_center, span, p0, p1, f_eng, eng_amt, amp in passes:
+        L = int(span * SR)
+        tt = np.linspace(-0.5 * span, 0.5 * span, L, dtype=np.float64)
+        # Bao hinh muot (raised cosine ^ 1.8) de khong co diem cat
+        u = (tt + 0.5 * span) / span
+        env = (np.sin(np.pi * np.clip(u, 0.0, 1.0)) ** 1.8)
+        # Hieu ung Doppler nhe khi xe di ngang qua
+        doppler = 1.0 - 0.075 * np.tanh(tt * 1.1)
+        f_inst = f_eng * doppler
+        ph = 2.0 * np.pi * np.cumsum(f_inst) / SR
+        # Tieng lop xe tren mat duong uot
+        tire = bandpass_fft(rng.normal(0.0, 1.0, L), 240.0, 1850.0, order=1.6)
+        tire /= (np.max(np.abs(tire)) + 1e-9)
+        # Tieng dong co xa bi can tuong/hem
+        eng = (
+            0.65 * np.sin(ph)
+            + 0.35 * np.sin(2.0 * ph + 0.6)
+            + 0.16 * np.sin(3.0 * ph + 1.1)
+        )
+        sig = (0.76 * tire + 0.26 * eng_amt * eng) * env * amp
+        sig = lowpass_fft(sig, 1450.0, order=2.0)
+        pan = p0 + (p1 - p0) * u
+        i0 = int(round((t_center - 0.5 * span) * SR)) % n
+        idx = (i0 + np.arange(L)) % n
+        y[idx, 0] += sig * np.cos(pan * np.pi * 0.5)
+        y[idx, 1] += sig * np.sin(pan * np.pi * 0.5)
+
+    y = bandpass_fft(y, 55.0, 1550.0, order=2.0)
+    y -= np.mean(y, axis=0, keepdims=True)
+    return y
+
+
+def _mtof(midi):
+    return 440.0 * (2.0 ** ((midi - 69.0) / 12.0))
+
+
+def _add_felt_piano_note(buf, start_sec, midi, vel, note_dur, rng):
+    """Tong hop 1 not piano felt am ap, mem mai, vong lai tuan hoan."""
+    n = buf.shape[0]
+    f0 = _mtof(midi)
+    L = min(n, int(note_dur * SR))
+    tt = np.arange(L, dtype=np.float64) / SR
+    sig = np.zeros(L, dtype=np.float64)
+
+    # 2 day dan lech nhe +/- 0.6 cent cho do sau tu nhien
+    detunes = [2.0 ** (-0.6 / 1200.0), 2.0 ** (0.6 / 1200.0)]
+    harm_amps = [1.0, 0.34, 0.14, 0.062, 0.026, 0.012, 0.006]
+    base_tau = 3.2 * ((261.63 / max(f0, 70.0)) ** 0.38)
+
+    for dt in detunes:
+        ph0 = rng.uniform(0.0, 2.0 * np.pi)
+        for k, a in enumerate(harm_amps, start=1):
+            fk = f0 * dt * k * np.sqrt(1.0 + 0.00018 * k * k)
+            if fk > 4200.0:
+                break
+            tau_k = base_tau / (1.0 + 0.55 * ((k - 1) ** 1.35))
+            # 2 giai doan tat dan tu nhien cua day dan piano
+            dec = 0.72 * np.exp(-tt / tau_k) + 0.28 * np.exp(-tt / (tau_k * 2.1))
+            bright = a * (0.85 + 0.35 * vel if k > 1 else 1.0)
+            sig += bright * dec * np.sin(2.0 * np.pi * fk * tt + ph0 * k)
+
+    sig *= 0.5
+    # attack mem 12ms (tieng bua boc ni / felt)
+    att = 0.5 * (1.0 - np.cos(np.pi * np.clip(tt / 0.012, 0.0, 1.0)))
+    sig *= att
+
+    # tieng bua go felt nhe o dau not
+    thump_n = min(L, int(0.03 * SR))
+    th_t = tt[:thump_n]
+    thump = lowpass_fft(rng.normal(0.0, 1.0, thump_n) * np.exp(-th_t / 0.008), 880.0, order=2.0)
+    sig[:thump_n] += thump * (0.045 * vel)
+
+    # fade cuoi cua mang de khong bi cat dot ngot
+    tail_fade = min(int(0.18 * SR), L // 4)
+    sig[-tail_fade:] *= 0.5 * (1.0 + np.cos(np.pi * np.linspace(0.0, 1.0, tail_fade)))
+
+    pan = float(np.clip(0.5 + (midi - 60.0) * 0.012, 0.30, 0.70))
+    gl = vel * np.cos(pan * np.pi * 0.5)
+    gr = vel * np.sin(pan * np.pi * 0.5)
+    i0 = int(round(start_sec * SR)) % n
+    idx = (i0 + np.arange(L)) % n
+    buf[idx, 0] += sig * gl
+    buf[idx, 1] += sig * gr
+
+
+def _circular_chord_window(t, dur, start, end, fade):
+    """Cua so muot vong tron theo modulo dur (ho tro hop am vuot qua ranh gioi loop)."""
+    center = 0.5 * (start + end)
+    half = 0.5 * (end - start)
+    d = np.abs((t - center + 0.5 * dur) % dur - 0.5 * dur)
+    w = np.zeros_like(t)
+    w[d <= half] = 1.0
+    edge = (d > half) & (d < half + fade)
+    w[edge] = 0.5 * (1.0 + np.cos(np.pi * (d[edge] - half) / fade))
+    return w
+
+
+def room_bgm(dur=32.0):
+    """Nhac nen phong tro dem khuya (Dm, 60 BPM, 8 nhip/32s, loop lien mach)."""
+    t, n = tvec(dur)
+    rng = np.random.default_rng(777)
+
+    # 1. Warm Felt Piano (buon, co don, thoang hoi kich tinh tam ly)
+    piano = np.zeros((n, 2), dtype=np.float64)
+    notes = [
+        # Bar 1 (Dm9: 0-4s)
+        (0.00, 38, 0.33, 8.5), (1.02, 45, 0.23, 7.0), (2.01, 52, 0.25, 6.5),
+        (0.50, 69, 0.40, 7.0), (2.52, 65, 0.33, 6.5),
+        # Bar 2 (Dm9: 4-8s)
+        (4.01, 38, 0.27, 7.5), (5.50, 50, 0.21, 6.5),
+        (4.50, 64, 0.37, 6.5), (6.02, 62, 0.34, 6.0), (7.20, 64, 0.24, 5.5),
+        # Bar 3 (Bbmaj7: 8-12s)
+        (8.00, 34, 0.33, 8.5), (9.03, 41, 0.23, 7.0), (10.01, 46, 0.23, 6.5),
+        (8.50, 65, 0.39, 7.0), (10.50, 62, 0.31, 6.5),
+        # Bar 4 (Bbmaj7: 12-16s)
+        (12.01, 34, 0.25, 7.5), (13.48, 45, 0.21, 6.5),
+        (12.50, 69, 0.33, 6.5), (14.20, 67, 0.29, 6.0), (15.10, 65, 0.23, 5.5),
+        # Bar 5 (Gm7: 16-20s)
+        (16.00, 31, 0.33, 8.5), (17.02, 38, 0.23, 7.0), (18.00, 43, 0.23, 6.5),
+        (16.50, 62, 0.37, 7.0), (18.52, 58, 0.31, 6.5),
+        # Bar 6 (Gm7: 20-24s)
+        (20.01, 31, 0.25, 7.5), (21.50, 41, 0.21, 6.5),
+        (20.52, 65, 0.33, 6.5), (22.00, 62, 0.29, 6.0), (23.15, 60, 0.23, 5.5),
+        # Bar 7 (Asus4: 24-28s)
+        (24.00, 33, 0.33, 8.5), (25.02, 40, 0.23, 7.0), (26.00, 45, 0.23, 6.5),
+        (24.52, 62, 0.35, 6.5), (26.20, 64, 0.36, 6.5),
+        # Bar 8 (A7 -> Dm9: 28-32s)
+        (28.00, 33, 0.28, 7.5), (29.50, 43, 0.21, 6.0), (30.80, 45, 0.19, 5.5),
+        (28.50, 61, 0.32, 6.5), (30.10, 64, 0.26, 6.0), (31.10, 67, 0.20, 5.0),
+    ]
+    for start_s, midi, vel, nd in notes:
+        _add_felt_piano_note(piano, start_s, midi, vel, nd, rng)
+
+    # 2. Dark Warm Ambient Pad + Deep Soft Bass (crossfade vong tron)
+    pad = np.zeros((n, 2), dtype=np.float64)
+    bass = np.zeros((n, 2), dtype=np.float64)
+    chords = [
+        (0.0, 8.0, 38, [50, 57, 64, 65]),   # Dm9
+        (8.0, 16.0, 34, [46, 53, 57, 62]),  # Bbmaj7
+        (16.0, 24.0, 31, [43, 50, 53, 58]), # Gm7
+        (24.0, 28.0, 33, [45, 52, 55, 62]), # Asus4
+        (28.0, 32.0, 33, [45, 52, 55, 61]), # A7
+    ]
+    swell = 0.86 + 0.14 * np.sin(2.0 * np.pi * 2.0 * t / dur - 0.6)
+    for start_s, end_s, bass_midi, pad_midis in chords:
+        w = _circular_chord_window(t, dur, start_s, end_s, fade=1.8)
+        # Bass am sau, tron
+        fb = _mtof(bass_midi)
+        b_sig = (
+            0.85 * np.sin(2.0 * np.pi * fb * t)
+            + 0.18 * np.sin(2.0 * np.pi * 2.0 * fb * t + 0.3)
+        ) * w
+        bass[:, 0] += b_sig * 0.707
+        bass[:, 1] += b_sig * 0.707
+
+        # Pad voi chorus lech nhe
+        for idx_n, m in enumerate(pad_midis):
+            fm = _mtof(m)
+            for ch, det_c in [(0, -4.5), (1, +4.5)]:
+                fdet = fm * (2.0 ** (det_c / 1200.0))
+                ph = 1.3 * idx_n + ch * 1.9
+                voice = (
+                    0.70 * np.sin(2.0 * np.pi * fdet * t + ph)
+                    + 0.22 * np.sin(2.0 * np.pi * 2.0 * fdet * t + ph * 0.7)
+                    + 0.08 * np.sin(2.0 * np.pi * 3.0 * fdet * t + ph * 1.3)
+                )
+                pad[:, ch] += voice * w * 0.14
+
+    pad = lowpass_fft(pad, 620.0, order=2.4) * swell[:, None]
+    bass = lowpass_fft(bass, 210.0, order=2.4)
+
+    # Hoa tron: piano noi bat diu, pad om phia sau, bass am ap
+    mix_dry = piano * 0.92 + pad * 0.85
+    wet_bus = circular_reverb(mix_dry, seed=912, rt60=2.8, wet=0.38, damp=2200.0)
+    y = wet_bus + bass * 0.28
+
+    # Mastering diu am, khong choi, loai bo DC
+    y = lowpass_fft(y, 4100.0, order=2.0)
+    y = np.tanh(y * 1.15)
+    y -= np.mean(y, axis=0, keepdims=True)
     return y
 
 
@@ -340,33 +705,47 @@ def ui_tick():
     return click(0.05, 980.0)
 
 
+TARGETS = {
+    "rain": ("rain.wav", lambda: rain(12.0, seed=1, indoor=False, with_rumble=False), 0.62),
+    "city_rain": ("city_rain.wav", lambda: rain(16.0, seed=3, indoor=True, with_rumble=True), 0.58),
+    "city_traffic": ("city_traffic.wav", lambda: city_traffic(22.0), 0.48),
+    "fan": ("fan.wav", lambda: fan(6.0), 0.45),
+    "room_bgm": ("room_bgm.wav", lambda: room_bgm(32.0), 0.62),
+    "crickets": ("crickets.wav", lambda: crickets(8.0), 0.7),
+    "wind": ("wind.wav", lambda: wind(8.0), 0.6),
+    "engine": ("engine.wav", lambda: engine(4.0), 0.75),
+    "engine_start": ("engine_start.wav", lambda: engine_start(1.9), 0.8),
+    "knock": ("knock.wav", lambda: knock(0.55), 0.9),
+    "phone_ring": ("phone_ring.wav", lambda: phone_ring(2.4), 0.6),
+    "phone_buzz": ("phone_buzz.wav", lambda: phone_buzz(0.95), 0.65),
+    "click": ("click.wav", lambda: click(), 0.6),
+    "step1": ("step1.wav", lambda: step(0.22, 61, 60, 380, 30), 0.55),
+    "step2": ("step2.wav", lambda: step(0.22, 63, 70, 420, 34), 0.55),
+    "step3": ("step3.wav", lambda: step(0.22, 65, 55, 350, 28), 0.55),
+    "door_creak": ("door_creak.wav", lambda: door_creak(1.35), 0.5),
+    "door_close": ("door_close.wav", lambda: door_close(0.5), 0.7),
+    "wheelchair": ("wheelchair.wav", lambda: wheelchair(1.5), 0.5),
+    "clock_tick": ("clock_tick.wav", lambda: clock_tick(0.13), 0.75),
+    "fluoro_buzz": ("fluoro_buzz.wav", lambda: fluoro_buzz(3.0), 0.45),
+    "hospital_tone": ("hospital_tone.wav", lambda: hospital_tone(8.0), 0.6),
+    "cough": ("cough.wav", lambda: cough(0.95), 0.5),
+    "birds": ("birds.wav", lambda: birds(10.0), 0.5),
+    "pen_scratch": ("pen_scratch.wav", lambda: pen_scratch(0.8), 0.4),
+    "dust_fall": ("dust_fall.wav", lambda: dust_fall(1.3), 0.5),
+    "sting": ("sting.wav", lambda: sting(4.2), 0.6),
+    "ink_whoosh": ("ink_whoosh.wav", lambda: ink_whoosh(0.7), 0.5),
+    "heartbeat": ("heartbeat.wav", lambda: heartbeat(1.0), 0.7),
+    "ui_tick": ("ui_tick.wav", lambda: ui_tick(), 0.5),
+}
+
+
 if __name__ == "__main__":
-    save("rain.wav", rain(10.0, 1), 0.7)
-    save("city_rain.wav", rain(12.0, 3, with_rumble=True), 0.75)
-    save("fan.wav", fan(4.0), 0.7)
-    save("crickets.wav", crickets(8.0), 0.7)
-    save("wind.wav", wind(8.0), 0.6)
-    save("engine.wav", engine(4.0), 0.75)
-    save("engine_start.wav", engine_start(1.9), 0.8)
-    save("knock.wav", knock(0.55), 0.9)
-    save("phone_ring.wav", phone_ring(2.4), 0.6)
-    save("phone_buzz.wav", phone_buzz(0.95), 0.65)
-    save("click.wav", click(), 0.6)
-    save("step1.wav", step(0.22, 61, 60, 380, 30), 0.55)
-    save("step2.wav", step(0.22, 63, 70, 420, 34), 0.55)
-    save("step3.wav", step(0.22, 65, 55, 350, 28), 0.55)
-    save("door_creak.wav", door_creak(1.35), 0.5)
-    save("door_close.wav", door_close(0.5), 0.7)
-    save("wheelchair.wav", wheelchair(1.5), 0.5)
-    save("clock_tick.wav", clock_tick(0.13), 0.75)
-    save("fluoro_buzz.wav", fluoro_buzz(3.0), 0.45)
-    save("hospital_tone.wav", hospital_tone(8.0), 0.6)
-    save("cough.wav", cough(0.95), 0.5)
-    save("birds.wav", birds(10.0), 0.5)
-    save("pen_scratch.wav", pen_scratch(0.8), 0.4)
-    save("dust_fall.wav", dust_fall(1.3), 0.5)
-    save("sting.wav", sting(4.2), 0.6)
-    save("ink_whoosh.wav", ink_whoosh(0.7), 0.5)
-    save("heartbeat.wav", heartbeat(1.0), 0.7)
-    save("ui_tick.wav", ui_tick(), 0.5)
+    chosen = sys.argv[1:] if len(sys.argv) > 1 else list(TARGETS.keys())
+    unknown = [k for k in chosen if k not in TARGETS]
+    if unknown:
+        print("Unknown targets:", ", ".join(unknown), file=sys.stderr)
+        sys.exit(1)
+    for k in chosen:
+        fname, fn, peak = TARGETS[k]
+        save(fname, fn(), peak)
     print("DONE audio")

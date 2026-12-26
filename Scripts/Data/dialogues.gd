@@ -35,8 +35,7 @@ static func call_mom() -> Array:
 		say("Hạnh", "Cha bị làm sao?"),
 		phone("Mẹ", "Bác sĩ nói không biết còn được bao lâu nữa."),
 		narr("Hạnh im lặng."),
-		phone("Mẹ", "Ông ấy muốn gặp mày. Ba lần cuối."),
-		say("Hạnh", "Ba lần cuối là sao?"),
+		phone("Mẹ", "Ông ấy muốn gặp mày."),
 		phone("Mẹ", "Mày về đi con. Mẹ xin mày."),
 		narr("Cuộc gọi kết thúc."),
 		think("Ba lần cuối... Tôi không biết tại sao mẹ lại nói như vậy.\nCả đời ông ấy chưa từng gọi tôi về chỉ để gặp tôi."),
@@ -44,25 +43,96 @@ static func call_mom() -> Array:
 
 
 # ---------------------------------------------------------------- Canh 2
-static func ride_driver() -> Array:
+static func ride_driver_part1() -> Array:
 	return [
-		say("Tài xế", "Cháu về nhà ông Phát à?"),
+		say("Tài xế", "Cháu là con Hạnh nhà ông Phát đúng không?"),
 		say("Hạnh", "Dạ."),
 		say("Tài xế", "Nghe nói ông ấy bệnh nặng lắm."),
-		say("Hạnh", "Dạ, cháu cũng mới biết."),
-		say("Tài xế", "Nhà đó lâu rồi không có người ở nhỉ?"),
-		say("Hạnh", "Sao chú biết?"),
-		say("Tài xế", "À... không có gì."),
+		say("Hạnh", "Dạ, cháu về thăm ba."),
+		say("Tài xế", "Lần này về được ít hôm con?"),
+		say("Hạnh", "Dạ chắc 1-2 ngày, con lên lại Sài Gòn làm ạ."),
+		say("Tài xế", "À, thế thì hơi vội nhỉ."),
 	]
+
+
+static func ride_driver_part2() -> Array:
+	return [
+		say("Tài xế", "Nhà con còn thằng anh lớn, hổm rầy ba con đem trại bò giao cho nó chăm hết."),
+		say("Hạnh", "Dạ, ba giao lại cho ảnh hết rồi."),
+		say("Tài xế", "Chắc ba con còn cái nhà để cho con gái rượu rồi."),
+		say("Hạnh", "Chắc... không đâu ạ."),
+	]
+
+
+static func ride_driver() -> Array:
+	return ride_driver_part1() + ride_driver_part2()
 
 
 static func arrive() -> Array:
 	return [
 		say("Tài xế", "Đến rồi cháu."),
 		say("Hạnh", "Dạ, cháu cảm ơn chú."),
-		say("Tài xế", "Nếu được thì cháu đừng ở đó lâu."),
-		say("Hạnh", "Sao vậy chú?"),
 		say("Tài xế", "Không có gì. Chú về đây."),
+	]
+
+
+static func enter_home_thought() -> Array:
+	return [
+		think("Cửa nhà chỉ khép hờ, đèn gian giữa vẫn để sáng.\nCăn nhà gỗ ba gian rộng lạnh, thoang thoảng mùi gỗ lim cũ lẫn mùi nhang trầm."),
+	]
+
+
+static func home_altar() -> Array:
+	return [
+		narr("Bàn thờ gia tiên sơn son thếp vàng đặt trang trọng ở chính giữa gian trung tâm. Hai ngọn đèn thờ đỏ leo lét, chân nhang vẫn còn mới."),
+	]
+
+
+static func home_truong_ky() -> Array:
+	return [
+		think("Bộ trường kỷ gỗ gụ bóng nước thời gian. Trên khay vẫn đặt sẵn ấm trà nguội và bốn chiếc chén sứ."),
+	]
+
+
+static func home_sap_gu() -> Array:
+	return [
+		narr("Chiếc giường gỗ chạm đặt gọn trong phòng ngủ vách gỗ. Chăn gối vẫn được gấp ngay ngắn như luôn chờ người về nghỉ."),
+	]
+
+
+static func home_tu_che() -> Array:
+	return [
+		narr("Tủ chè gỗ khảm cũ kỹ ở góc phòng khách. Phía trên là chiếc đồng hồ quả lắc vẫn đều đặn điểm từng nhịp tích tắc trong đêm vắng."),
+	]
+
+
+static func home_wardrobe() -> Array:
+	return [
+		think("Tủ quần áo bằng gỗ lim vẫn thơm mùi gỗ cũ và long não quen thuộc."),
+	]
+
+
+static func home_dining() -> Array:
+	return [
+		narr("Bàn ăn tròn bằng gỗ giữa gian bếp rộng. Chiếc lồng bàn mây đậy kỹ mấy chiếc bát sứ sạch."),
+	]
+
+
+static func home_stove() -> Array:
+	return [
+		think("Trong bếp vẫn còn hơi ấm âm ỉ từ đám than hồng dưới kiềng sắt. Mẹ chắc mới đun nước lúc khuya."),
+	]
+
+
+static func home_cupboard() -> Array:
+	return [
+		narr("Chạn bát gỗ đóng song con tiện xếp ngay ngắn từng chồng bát đĩa sứ trắng và chum nước mưa mát lạnh bên cạnh."),
+	]
+
+
+static func home_wc_mirror() -> Array:
+	return [
+		think("Trong tấm gương khung gỗ của nhà vệ sinh, gương mặt tôi phờ phạc sau chuyến xe đêm dài từ Sài Gòn về quê."),
 	]
 
 

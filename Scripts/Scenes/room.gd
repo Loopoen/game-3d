@@ -7,10 +7,14 @@ var its: Dictionary = {}
 var phone_it: Interactable
 var door_it: Interactable
 var wallet_it: Interactable
+var door_pivot: Node3D
+var door_col: StaticBody3D
 var fan_blades: Node3D
 var phone_light: OmniLight3D
 var lamp_light: OmniLight3D
 var fan_on: bool = true
+var door_opened: bool = false
+var door_animating: bool = false
 var leaving: bool = false
 var call_ready: bool = false
 var call_answered: bool = false
@@ -25,6 +29,7 @@ var _phone_taken: bool = false
 func _ready() -> void:
 	Game.busy = false
 	load_model("res://Assets/Models/room.glb")
+	_setup_door_and_corridor()
 	fan_blades = node_named("FanBlades")
 	_wallet_nodes = [node_named("Wallet"), node_named("WalletFlap")]
 	_phone_nodes = [node_named("Phone"), node_named("PhoneScreen")]
@@ -33,21 +38,64 @@ func _ready() -> void:
 	_build_lights()
 	_build_atmosphere()
 	_build_interactables()
-	Audio.loop("city_rain", -5.0, 1.5)
-	Audio.loop("fan", -13.0, 1.5)
+	Audio.loop("city_rain", -10.5, 1.8)
+	Audio.loop("city_traffic", -17.0, 2.2)
+	Audio.loop("fan", -19.0, 1.8)
+	Audio.loop("room_bgm", -11.5, 2.8)
 	Game.ui.hud.show_hint(16.0)
 	_intro()
 
 
+func _add_corridor_box(pos_bl: Vector3, size_bl: Vector3, col: Color, tex_name: String = "", rough: float = 0.9) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(size_bl.x, size_bl.z, size_bl.y)
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = col
+	sm.roughness = rough
+	if tex_name != "":
+		sm.albedo_texture = load(TEX + tex_name)
+		sm.uv1_triplanar = true
+		sm.uv1_scale = Vector3(0.7, 0.7, 0.7)
+	bm.material = sm
+	mi.mesh = bm
+	mi.position = bp(pos_bl.x, pos_bl.y, pos_bl.z)
+	add_child(mi)
+	return mi
+
+
+func _setup_door_and_corridor() -> void:
+	# Gom canh cua + tay nam xoay quanh ban le tai X=0.35, Y=-1.85
+	door_pivot = Node3D.new()
+	door_pivot.name = "DoorPivot"
+	add_child(door_pivot)
+	door_pivot.global_position = bp(0.35, -1.85, 0.0)
+	for nm in ["DoorLeaf", "DoorPanel1", "DoorPanel2", "DoorHandle", "DoorHandleB", "DoorLatch"]:
+		var nd := node_named(nm)
+		if nd != null:
+			nd.reparent(door_pivot, true)
+	# Hanh lang day tro ben ngoai cua chinh (de khi mo cua khong nhin thay khoang den trong)
+	_add_corridor_box(Vector3(0.2, -2.6, -0.05), Vector3(4.6, 1.5, 0.1), Color(0.52, 0.52, 0.50), "tex_concrete.png", 0.92)
+	_add_corridor_box(Vector3(0.2, -2.6, 2.72), Vector3(4.6, 1.5, 0.08), Color(0.42, 0.42, 0.44), "tex_roof.png", 0.85)
+	_add_corridor_box(Vector3(0.2, -3.30, 0.52), Vector3(4.6, 0.12, 1.04), Color(0.58, 0.56, 0.52), "tex_wall_room.png", 0.95)
+	_add_corridor_box(Vector3(0.2, -3.30, 1.08), Vector3(4.6, 0.15, 0.06), Color(0.24, 0.26, 0.28), "", 0.55)
+	_add_corridor_box(Vector3(-2.05, -2.6, 1.35), Vector3(0.12, 1.5, 2.7), Color(0.52, 0.50, 0.47), "tex_wall_room.png", 0.95)
+	_add_corridor_box(Vector3(2.45, -2.6, 1.35), Vector3(0.12, 1.5, 2.7), Color(0.52, 0.50, 0.47), "tex_wall_room.png", 0.95)
+
+
 func _build_collision() -> void:
 	col_bl(0, 0, -0.25, 4.5, 3.9, 0.5)          # san
+	col_bl(0.4, -2.6, -0.25, 3.4, 1.5, 0.5)     # san hanh lang ngoai cua
+	col_bl(0.4, -3.22, 1.35, 3.4, 0.14, 2.7)    # lan can hanh lang
+	col_bl(-0.35, -2.55, 1.35, 0.14, 1.4, 2.7)  # chan trai hanh lang
+	col_bl(1.85, -2.55, 1.35, 0.14, 1.4, 2.7)   # chan phai hanh lang
 	col_bl(0, 0, 2.8, 4.5, 3.9, 0.1)             # tran
 	col_bl(0, 1.86, 1.35, 4.44, 0.12, 2.7)       # tuong Bac
 	col_bl(-2.16, 0, 1.35, 0.12, 3.84, 2.7)      # tuong Tay
 	col_bl(-0.935, -1.86, 1.35, 2.57, 0.12, 2.7) # tuong Nam trai
 	col_bl(1.685, -1.86, 1.35, 1.07, 0.12, 2.7)  # tuong Nam phai
 	col_bl(0.75, -1.86, 2.375, 0.8, 0.12, 0.65)  # tuong Nam tren cua
-	col_bl(0.75, -1.86, 1.05, 0.9, 0.14, 2.1)    # canh cua (dong)
+	door_col = col_bl(0.75, -1.86, 1.05, 0.9, 0.14, 2.1) # canh cua (dong)
 	col_bl(2.16, 1.0, 2.35, 0.12, 1.1, 0.7)      # tuong Dong tren cua so
 	col_bl(2.16, 1.885, 1.35, 0.12, 0.67, 2.7)
 	col_bl(2.16, -0.885, 1.35, 0.12, 2.67, 2.7)
@@ -68,11 +116,13 @@ func _build_lights() -> void:
 	add_omni(bp(0.0, 0.0, 1.9), Color(1.0, 0.84, 0.66), 0.1, 7.0, false, 0.8)
 	add_spot(bp(3.3, 1.0, 1.9), bp(1.3, 0.2, 0.8), Color(0.48, 0.62, 1.0), 1.5, 7.0, 30.0, true, 1.0)
 	phone_light = add_omni(bp(1.6, 0.95, 0.84), Color(0.55, 0.75, 1.0), 0.1, 0.9, false, 1.0)
+	add_omni(bp(0.5, -2.5, 2.45), Color(0.62, 0.72, 0.92), 0.22, 4.8, false, 1.1)
 
 
 func _build_atmosphere() -> void:
-	# mua ngoai cua so (con hem)
+	# mua ngoai cua so (con hem) + ngoai hanh lang truoc cua
 	add_particles(bp(3.0, 1.0, 2.9), 170, 0.85, Vector3(0.75, 0.1, 1.1), 5.5, 7.5, Vector3(0, -3.0, 0), "tex_rain.png", Color(0.72, 0.8, 1.0, 0.4), 0.55, false, Vector3(0, -1, 0), 2.0)
+	add_particles(bp(0.6, -3.8, 2.9), 110, 0.85, Vector3(1.6, 0.1, 0.6), 5.5, 7.5, Vector3(0, -3.0, 0), "tex_rain.png", Color(0.72, 0.8, 1.0, 0.36), 0.55, false, Vector3(0, -1, 0), 2.0)
 	# bui li ti trong phong
 	add_particles(bp(0.0, 0.2, 1.4), 44, 9.0, Vector3(1.8, 1.0, 1.5), 0.02, 0.07, Vector3(0, 0.01, 0), "tex_dust.png", Color(1.0, 0.84, 0.64, 0.3), 0.012, true, Vector3(0, 1, 0), 180.0)
 
@@ -86,11 +136,11 @@ func _build_interactables() -> void:
 	phone_it = add_it("phone", 1.6, 0.95, 0.80, 0.24, 0.26, 0.1, "Xem điện thoại", _on_phone)
 	its["phone"] = phone_it
 	its["photo"] = add_it("photo", -0.35, 1.72, 1.62, 0.6, 0.12, 0.48, "Quan sát ảnh gia đình", _on_photo)
-	its["bed"] = add_it("bed", -1.6, 1.0, 0.5, 0.9, 1.85, 0.42, "Quan sát giường", _on_bed)
+	its["bed"] = add_it("bed", -1.6, 1.0, 0.5, 0.9, 1.85, 0.42, "Ngủ / Quan sát giường", _on_bed)
 	its["wardrobe"] = add_it("wardrobe", -1.45, -1.17, 1.0, 0.95, 0.1, 1.8, "Mở tủ quần áo", _on_wardrobe)
 	its["window"] = add_it("window", 2.0, 1.0, 1.52, 0.14, 1.08, 0.95, "Nhìn ra ngoài", _on_window)
 	its["calendar"] = add_it("calendar", -2.06, -0.35, 1.5, 0.1, 0.36, 0.46, "Xem tờ lịch", _on_calendar)
-	door_it = add_it("door", 0.75, -1.78, 1.05, 0.82, 0.14, 1.9, "Cửa chính", _on_door)
+	door_it = add_it("door", 0.75, -1.78, 1.05, 0.84, 0.18, 1.92, "Cửa chính", _on_door)
 	its["door"] = door_it
 
 
@@ -101,7 +151,7 @@ func _intro() -> void:
 	Game.set_mouse_captured(false)
 	await Game.wait(0.5)
 	await Game.fade_in(2.4)
-	await Game.title_card("23:32", "THÀNH PHỐ – CĂN PHÒNG TRỌ", 3.6, false)
+	await Game.title_card("23:32", "THÀNH PHỐ / CĂN PHÒNG TRỌ", 3.6, false)
 	await Game.narrate("Một ngày làm việc nữa đã kết thúc.", 4.5, true)
 	if leaving:
 		return
@@ -149,7 +199,10 @@ func _on_photo() -> void:
 
 func _on_bed() -> void:
 	_count("bed")
-	await Game.talk([D.think("Nằm xuống thì sẽ ngủ mất. Còn bao nhiêu thứ chưa làm.")])
+	if Game.get_flag("call_done"):
+		await Game.talk([D.think("Giờ không ngủ được nữa. Phải thu dọn đồ về quê ngay.")])
+	else:
+		await Game.talk([D.think("Nằm xuống thì sẽ ngủ mất. Còn bao nhiêu thứ chưa làm.")])
 	_after_interaction()
 
 
@@ -233,6 +286,7 @@ func _on_phone() -> void:
 func _trigger_call() -> void:
 	call_ready = true
 	phone_it.prompt = "Trả lời điện thoại"
+	Audio.set_loop_volume("room_bgm", -16.0, 0.8)
 	Audio.loop("phone_ring", -9.0, 0.2)
 	Audio.play("phone_buzz", -6.0)
 	Game.toast("Điện thoại đang rung…", 3.4)
@@ -244,6 +298,7 @@ func _answer_call() -> void:
 	Audio.stop_loop("phone_ring", 0.3)
 	phone_it.prompt = "Lấy điện thoại"
 	await Game.talk(D.call_mom())
+	Audio.set_loop_volume("room_bgm", -12.0, 2.2)
 	Game.set_flag("call_done")
 	Game.set_objectives([
 		["wallet", "Lấy ví", Game.get_flag("has_wallet")],
@@ -252,11 +307,11 @@ func _answer_call() -> void:
 		["phone", "Lấy điện thoại", Game.get_flag("has_phone")],
 		["door", "Đóng cửa phòng trọ", false],
 	])
-	door_it.prompt = "Đóng cửa phòng trọ"
+	door_it.prompt = "Mở cửa phòng trọ"
 
 
 func _on_door() -> void:
-	if leaving:
+	if leaving or door_animating:
 		return
 	if not Game.get_flag("call_done"):
 		await Game.talk([D.think("Còn sớm quá. Điện thoại còn chưa reo.")])
@@ -268,23 +323,70 @@ func _on_door() -> void:
 				missing.append(o.text.to_lower())
 		Game.toast("Còn đồ chưa mang theo: " + ", ".join(missing) + ".")
 		return
+	if not door_opened:
+		await _open_door()
+		return
 	_leaving()
+
+
+func _open_door() -> void:
+	door_animating = true
+	door_opened = true
+	door_it.prompt = ""
+	if door_col != null:
+		door_col.collision_layer = 0
+	Audio.play("door_creak", -6.0)
+	if door_pivot != null:
+		var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(door_pivot, "rotation:y", -deg_to_rad(80.0), 0.78)
+		await tw.finished
+	# Mo rong vung tuong tac bao trum khung cua + canh cua dang mo de de nhan dong cua
+	door_it.position = bp(0.68, -2.10, 1.05)
+	var cs := door_it.get_child(0) as CollisionShape3D
+	if cs != null and cs.shape is BoxShape3D:
+		(cs.shape as BoxShape3D).size = Vector3(1.10, 2.0, 1.05)
+	door_it.prompt = "Đóng cửa phòng trọ"
+	door_animating = false
 
 
 func _leaving() -> void:
 	leaving = true
+	door_animating = true
+	door_it.enabled = false
+	door_it.prompt = ""
 	Game.complete_objective("door")
 	Game.busy = true
-	Game.player.set_mode("locked")
+	var p: Player = Game.player
+	p.set_mode("locked")
 	Game.set_mouse_captured(false)
+	# Hanh buoc ra hanh lang ngoai cua va quay lai khep cua phong tro
+	if p != null:
+		var out_pos := Vector3(0.80, p.global_position.y, 2.76)
+		var start_yaw := wrapf(p.rotation.y, -PI, PI)
+		var start_pitch := p.view_pitch
+		var tw_p := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw_p.tween_property(p, "global_position", out_pos, 0.44)
+		tw_p.tween_method(func(a: float) -> void:
+			var yw := lerp_angle(start_yaw, 0.05, a)
+			p.rotation.y = yw
+			p.set_view(yw, lerpf(start_pitch, -0.04, a))
+		, 0.0, 1.0, 0.44)
+		await tw_p.finished
+	if door_pivot != null:
+		var tw_d := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw_d.tween_property(door_pivot, "rotation:y", 0.0, 0.42)
+		await tw_d.finished
 	Audio.play("door_close", -4.0)
-	Audio.stop_loop("fan", 0.4)
+	# Khi hoan thanh, thanh nhiem vu bien mat
+	Game.set_objectives([])
+	Audio.stop_loop("fan", 0.5)
 	Audio.stop_loop("city_rain", 1.4)
-	await Game.wait(0.4)
-	await Game.fade_out(1.3)
+	Audio.stop_loop("city_traffic", 1.4)
+	Audio.stop_loop("room_bgm", 1.6)
+	await Game.wait(0.35)
+	await Game.fade_out(1.2)
 	Audio.play("engine_start", -3.0)
-	await Game.wait(0.5)
-	await Game.title_card("00:15", "TRÊN ĐƯỜNG VỀ QUÊ", 2.8, true)
+	await Game.wait(1.6)
 	finished.emit("road")
 
 
