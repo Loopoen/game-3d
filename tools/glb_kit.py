@@ -304,7 +304,8 @@ class GLBBuilder:
         self.groups = []
         self.markers = []
 
-    def add_mat(self, name, color=(1.0, 1.0, 1.0, 1.0), rough=0.85, metal=0.0, tex_file=None, emit=None, double_sided=False):
+    def add_mat(self, name, color=(1.0, 1.0, 1.0, 1.0), rough=0.85, metal=0.0, tex_file=None, emit=None, double_sided=False,
+                alpha_mode=None, alpha_cutoff=0.5):
         if name not in self.materials:
             self.mat_order.append(name)
         self.materials[name] = {
@@ -315,6 +316,8 @@ class GLBBuilder:
             "tex_file": tex_file,
             "emit": list(emit) if emit is not None else None,
             "double_sided": bool(double_sided),
+            "alpha_mode": alpha_mode,
+            "alpha_cutoff": float(alpha_cutoff),
         }
 
     def new_group(self, name, origin=(0.0, 0.0, 0.0)) -> MeshGroup:
@@ -371,6 +374,9 @@ class GLBBuilder:
             }
             if md["emit"] is not None:
                 gm["emissiveFactor"] = md["emit"]
+            if md.get("alpha_mode"):
+                gm["alphaMode"] = md["alpha_mode"]
+                gm["alphaCutoff"] = md["alpha_cutoff"]
             gltf_mats.append(gm)
 
         mat_index = {nm: i for i, nm in enumerate(self.mat_order)}

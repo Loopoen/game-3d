@@ -11,7 +11,7 @@ var door_pivot: Node3D
 var door_col: StaticBody3D
 var fan_blades: Node3D
 var phone_light: OmniLight3D
-var lamp_light: OmniLight3D
+var lamp_light: SpotLight3D
 var fan_on: bool = true
 var door_opened: bool = false
 var door_animating: bool = false
@@ -31,6 +31,14 @@ func _ready() -> void:
 	load_model("res://Assets/Models/room.glb")
 	_setup_door_and_corridor()
 	fan_blades = node_named("FanBlades")
+	for gn in ["WinGlass_L", "WinGlass_R"]:
+		var gnd := node_named(gn)
+		if gnd != null and gnd is GeometryInstance3D:
+			(gnd as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for sn in ["DampStain_N", "DampStain_W", "DampStain_S", "DampStain_E", "DampStain_N2"]:
+		var snd := node_named(sn)
+		if snd != null and snd is GeometryInstance3D:
+			(snd as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wallet_nodes = [node_named("Wallet"), node_named("WalletFlap")]
 	_phone_nodes = [node_named("Phone"), node_named("PhoneScreen")]
 	spawn_player("Start", 0.0)
@@ -46,41 +54,35 @@ func _ready() -> void:
 	_intro()
 
 
-func _add_corridor_box(pos_bl: Vector3, size_bl: Vector3, col: Color, tex_name: String = "", rough: float = 0.9) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(size_bl.x, size_bl.z, size_bl.y)
-	var sm := StandardMaterial3D.new()
-	sm.albedo_color = col
-	sm.roughness = rough
-	if tex_name != "":
-		sm.albedo_texture = load(TEX + tex_name)
-		sm.uv1_triplanar = true
-		sm.uv1_scale = Vector3(0.7, 0.7, 0.7)
-	bm.material = sm
-	mi.mesh = bm
-	mi.position = bp(pos_bl.x, pos_bl.y, pos_bl.z)
-	add_child(mi)
-	return mi
-
-
 func _setup_door_and_corridor() -> void:
 	# Gom canh cua + tay nam xoay quanh ban le tai X=0.35, Y=-1.85
 	door_pivot = Node3D.new()
 	door_pivot.name = "DoorPivot"
 	add_child(door_pivot)
 	door_pivot.global_position = bp(0.35, -1.85, 0.0)
-	for nm in ["DoorLeaf", "DoorPanel1", "DoorPanel2", "DoorHandle", "DoorHandleB", "DoorLatch"]:
+	for nm in ["DoorLeaf", "DoorPanel1", "DoorPanel2", "DoorPanel3", "DoorHandle", "DoorHandleB",
+			"DoorHandlePlate", "DoorLatch", "DoorHinge_35", "DoorHinge_114", "DoorHinge_185", "DoorGapGlow"]:
 		var nd := node_named(nm)
 		if nd != null:
 			nd.reparent(door_pivot, true)
-	# Hanh lang day tro ben ngoai cua chinh (de khi mo cua khong nhin thay khoang den trong)
-	_add_corridor_box(Vector3(0.2, -2.6, -0.05), Vector3(4.6, 1.5, 0.1), Color(0.52, 0.52, 0.50), "tex_concrete.png", 0.92)
-	_add_corridor_box(Vector3(0.2, -2.6, 2.72), Vector3(4.6, 1.5, 0.08), Color(0.42, 0.42, 0.44), "tex_roof.png", 0.85)
-	_add_corridor_box(Vector3(0.2, -3.30, 0.52), Vector3(4.6, 0.12, 1.04), Color(0.58, 0.56, 0.52), "tex_wall_room.png", 0.95)
-	_add_corridor_box(Vector3(0.2, -3.30, 1.08), Vector3(4.6, 0.15, 0.06), Color(0.24, 0.26, 0.28), "", 0.55)
-	_add_corridor_box(Vector3(-2.05, -2.6, 1.35), Vector3(0.12, 1.5, 2.7), Color(0.52, 0.50, 0.47), "tex_wall_room.png", 0.95)
-	_add_corridor_box(Vector3(2.45, -2.6, 1.35), Vector3(0.12, 1.5, 2.7), Color(0.52, 0.50, 0.47), "tex_wall_room.png", 0.95)
+	# (hanh lang day tro nam ngoai cua da duoc dung trong room.glb)
+	_tag_corridor_layer()
+
+func _tag_corridor_layer() -> void:
+	# Vat cua hanh lang / mat ngoai cua -> them vao layer 2 de den hanh lang chi chieu vao do
+	# (khong dung bong do cho den ngoai troi, tranh lot sang phong qua tuong)
+	if model == null:
+		return
+	for c in model.get_children():
+		var nm := String(c.name)
+		if nm.begins_with("Corr") or nm.begins_with("Ext") or nm.begins_with("Meter") or nm.begins_with("Far") \
+				or nm.begins_with("Threshold") or nm.begins_with("DoorFrame"):
+			if c is VisualInstance3D:
+				(c as VisualInstance3D).layers = 1 | 2
+	if door_pivot != null:
+		for c in door_pivot.get_children():
+			if c is VisualInstance3D:
+				(c as VisualInstance3D).layers = 1 | 2
 
 
 func _build_collision() -> void:
@@ -111,21 +113,55 @@ func _build_collision() -> void:
 
 
 func _build_lights() -> void:
-	make_environment(Color(0.012, 0.017, 0.032), Color(0.3, 0.38, 0.62), 0.16)
-	lamp_light = add_omni(bp(1.86, 1.4, 1.22), Color(1.0, 0.72, 0.42), 0.95, 3.9, true, 1.5)
-	add_omni(bp(0.0, 0.0, 1.9), Color(1.0, 0.84, 0.66), 0.1, 7.0, false, 0.8)
-	add_spot(bp(3.3, 1.0, 1.9), bp(1.3, 0.2, 0.8), Color(0.48, 0.62, 1.0), 1.5, 7.0, 30.0, true, 1.0)
+	# Dem mua thanh pho: tong lanh toi; den ban am la nguon chinh; cua so lanh; khe cua + man hinh la diem sang nho.
+	var we := make_environment(Color(0.010, 0.014, 0.026), Color(0.28, 0.36, 0.60), 0.23, false, Color(0.5, 0.55, 0.6), 0.01, Environment.TONE_MAPPER_ACES)
+	var env: Environment = we.environment
+	env.glow_enabled = true
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 0.95
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.05
+	# den ban: chao den chieu xuong mat ban (khong dot trang tran)
+	lamp_light = add_spot(bp(1.90, 1.435, 1.133), bp(1.70, 1.08, 0.78), Color(1.0, 0.72, 0.42), 2.45, 4.8, 56.0, true, 1.5)
+	lamp_light.light_specular = 0.7
+	lamp_light.shadow_blur = 1.5
+	add_omni(bp(1.86, 1.50, 1.10), Color(1.0, 0.74, 0.45), 0.45, 2.6, false, 1.4)
+	# anh sang troi mua hat vao tu cua so (co bong song sat)
+	var win := add_spot(bp(3.3, 1.0, 1.9), bp(1.3, 0.2, 0.8), Color(0.48, 0.62, 1.0), 1.3, 7.0, 31.0, true, 1.0)
+	win.light_specular = 0.8
+	add_omni(bp(1.88, 1.0, 1.55), Color(0.42, 0.56, 1.0), 0.52, 5.6, false, 1.5)
 	phone_light = add_omni(bp(1.6, 0.95, 0.84), Color(0.55, 0.75, 1.0), 0.1, 0.9, false, 1.0)
-	add_omni(bp(0.5, -2.5, 2.45), Color(0.62, 0.72, 0.92), 0.22, 4.8, false, 1.1)
-
+	add_omni(bp(1.99, 0.70, 0.90), Color(0.55, 0.72, 1.0), 0.14, 1.1, false, 1.3)
+	# den hanh lang (bong den huynh quang tren tran) + anh sang lot qua khe cua
+	add_omni(bp(0.75, -1.93, 0.05), Color(0.7, 0.8, 1.0), 0.5, 1.9, false, 1.7)
+	# den hanh lang: khong bat bong do (nang lam fps tut), gioi han bang cull layer 2 (xem _tag_corridor_layer)
+	var corr_light := add_omni(bp(0.80, -2.62, 2.50), Color(0.72, 0.86, 1.0), 1.35, 4.4, false, 1.25)
+	corr_light.light_cull_mask = 2
+	# anh sang hang tan nhe (bounce)
+	add_omni(bp(0.1, 0.2, 1.5), Color(1.0, 0.8, 0.62), 0.2, 6.5, false, 0.9)
+	# probe phan xa cho guong tu, mat ban, chai nuoc
+	var rp := ReflectionProbe.new()
+	rp.position = Vector3(0.0, 1.35, 0.0)
+	rp.size = Vector3(4.3, 2.75, 3.7)
+	rp.interior = true
+	rp.box_projection = true
+	rp.update_mode = ReflectionProbe.UPDATE_ONCE
+	rp.intensity = 0.55
+	rp.max_distance = 8.0
+	rp.blend_distance = 0.3
+	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	add_child(rp)
 
 func _build_atmosphere() -> void:
 	# mua ngoai cua so (con hem) + ngoai hanh lang truoc cua
 	add_particles(bp(3.0, 1.0, 2.9), 170, 0.85, Vector3(0.75, 0.1, 1.1), 5.5, 7.5, Vector3(0, -3.0, 0), "tex_rain.png", Color(0.72, 0.8, 1.0, 0.4), 0.55, false, Vector3(0, -1, 0), 2.0)
-	add_particles(bp(0.6, -3.8, 2.9), 110, 0.85, Vector3(1.6, 0.1, 0.6), 5.5, 7.5, Vector3(0, -3.0, 0), "tex_rain.png", Color(0.72, 0.8, 1.0, 0.36), 0.55, false, Vector3(0, -1, 0), 2.0)
-	# bui li ti trong phong
-	add_particles(bp(0.0, 0.2, 1.4), 44, 9.0, Vector3(1.8, 1.0, 1.5), 0.02, 0.07, Vector3(0, 0.01, 0), "tex_dust.png", Color(1.0, 0.84, 0.64, 0.3), 0.012, true, Vector3(0, 1, 0), 180.0)
-
+	add_particles(bp(0.2, -4.3, 3.0), 170, 0.85, Vector3(2.3, 0.1, 0.7), 5.5, 7.5, Vector3(0, -3.0, 0), "tex_rain.png", Color(0.72, 0.8, 1.0, 0.30), 0.13, false, Vector3(0, -1, 0), 2.0)
+	# bui li ti bat sang trong quang den ban
+	add_particles(bp(1.45, 1.0, 1.2), 26, 9.0, Vector3(0.55, 0.42, 0.45), 0.02, 0.06, Vector3(0, 0.01, 0), "tex_dust.png", Color(1.0, 0.82, 0.58, 0.3), 0.006, true, Vector3(0, 1, 0), 180.0)
 
 func _build_interactables() -> void:
 	its["bill"] = add_it("bill", 1.68, 1.42, 0.80, 0.22, 0.2, 0.1, "Xem hóa đơn tiền nhà", _on_bill)
@@ -400,4 +436,4 @@ func _process(delta: float) -> void:
 		else:
 			phone_light.light_energy = 0.1 + 0.02 * sin(_t * 2.0)
 	if lamp_light != null:
-		lamp_light.light_energy = 0.95 + 0.025 * sin(_t * 31.0) + 0.015 * sin(_t * 7.3)
+		lamp_light.light_energy = 2.45 + 0.06 * sin(_t * 31.0) + 0.04 * sin(_t * 7.3)

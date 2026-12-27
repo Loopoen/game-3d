@@ -101,6 +101,157 @@ def ensure_road_textures():
     dr.ellipse([58, 86, 70, 98], fill=(90, 235, 120))
     im_s.save(os.path.join(TEX_DIR, "tex_speedo.png"))
 
+    ensure_scare_textures()
+
+
+def ensure_scare_textures():
+    """Texture cho ong gia (da nhan, quan vai, khan bit mat co vet) va co cay/la alpha."""
+    S = 256
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+
+    # --- tex_old_skin.png: da vai vang xam, dom dong tuoi gia, nep nhan ngang
+    n1 = fbm(S, S, 5, 5, 4, 851)
+    n2 = fbm(S, S, 26, 26, 3, 852)
+    wr = 0.5 + 0.5 * np.sin(yy / S * 2 * np.pi * 16.0 + n1 * 7.0)
+    wr2 = 0.5 + 0.5 * np.sin(xx / S * 2 * np.pi * 22.0 + n2 * 6.0 + yy * 0.08)
+    base = np.dstack([0.47 + 0.05 * (n1 - 0.5), 0.41 + 0.05 * (n1 - 0.5), 0.35 + 0.04 * (n1 - 0.5)]).astype(np.float32)
+    base *= ((0.84 + 0.16 * wr) * (0.90 + 0.10 * wr2 + 0.14 * (n2 - 0.5)))[..., None]
+    spots = np.clip((fbm(S, S, 9, 9, 3, 853) - 0.63) * 7.0, 0.0, 1.0)
+    base = base * (1.0 - 0.55 * spots[..., None]) + np.array([0.34, 0.26, 0.20])[None, None, :] * (0.55 * spots[..., None])
+    veins = np.clip((fbm(S, S, 3, 30, 3, 854) - 0.66) * 8.0, 0.0, 1.0)
+    base = base * (1.0 - 0.25 * veins[..., None]) + np.array([0.36, 0.33, 0.40])[None, None, :] * (0.25 * veins[..., None])
+    Image.fromarray((np.clip(base, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(TEX_DIR, "tex_old_skin.png"))
+
+    # --- tex_old_pants.png: vai tham cu, mieng va, vet dat set mau dam
+    n3 = fbm(S, S, 7, 7, 4, 861)
+    th = 0.5 + 0.5 * np.sin(xx * 1.7) * np.sin(yy * 1.5)
+    b3 = 0.10 + 0.04 * (n3 - 0.5) + 0.010 * (th - 0.5)
+    arr3 = np.dstack([b3 * 1.05, b3 * 1.0, b3 * 0.96])
+    mud = np.clip((fbm(S, S, 4, 4, 4, 862) - 0.56) * 4.5, 0.0, 1.0)
+    arr3 = arr3 * (1.0 - 0.6 * mud[..., None]) + np.array([0.20, 0.16, 0.11])[None, None, :] * (0.6 * mud[..., None])
+    Image.fromarray((np.clip(arr3, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(TEX_DIR, "tex_old_pants.png"))
+
+    # --- tex_blindfold.png: dai vai trang nga ban, nep gap, vet o vang + vet kho (do sam) truoc mat
+    hb, wb = 128, 256
+    yb, xb = np.mgrid[0:hb, 0:wb].astype(np.float32)
+    nb = fbm(hb, wb, 5, 10, 4, 831)
+    pleat = 0.5 + 0.5 * np.sin(yb / hb * math.pi * 6.0 + nb * 1.8)
+    bb = 0.70 + 0.12 * (nb - 0.5) + 0.10 * (pleat - 0.5)
+    arr_b = np.dstack([bb * 1.02, bb * 0.95, bb * 0.82])
+    edge_d = np.clip(1.0 - np.minimum(yb, hb - 1 - yb) / 14.0, 0.0, 1.0)
+    arr_b *= (1.0 - 0.34 * edge_d[..., None])
+    grime = np.clip((fbm(hb, wb, 6, 6, 4, 863) - 0.5) * 3.2, 0.0, 1.0)
+    arr_b = arr_b * (1.0 - 0.45 * grime[..., None]) + np.array([0.33, 0.27, 0.19])[None, None, :] * (0.45 * grime[..., None])
+    # vet do sam kho (nhu mau kho) loang o vung truoc mat (giua chieu ngang)
+    blood = np.exp(-(((xb - wb * 0.47) / (wb * 0.15)) ** 2 + ((yb - hb * 0.52) / (hb * 0.34)) ** 2))
+    blood = np.clip(blood * (0.75 + 0.6 * fbm(hb, wb, 8, 14, 3, 864)) * 1.5, 0.0, 1.0)
+    arr_b = arr_b * (1.0 - 0.8 * blood[..., None]) + np.array([0.24, 0.07, 0.05])[None, None, :] * (0.8 * blood[..., None])
+    Image.fromarray((np.clip(arr_b, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(TEX_DIR, "tex_blindfold.png"))
+
+    # --- co / la alpha (MASK)
+    rng = np.random.default_rng(870)
+
+    def tuft(name, palette, n_blades, h_lo, h_hi, sway, droop, seed_):
+        r_ = np.random.default_rng(seed_)
+        SS = 2 * S
+        im = Image.new("RGBA", (SS, SS), (0, 0, 0, 0))
+        d_ = ImageDraw.Draw(im)
+        for i_ in range(n_blades):
+            bx = float(r_.uniform(0.08, 0.92)) * SS
+            h = float(r_.uniform(h_lo, h_hi)) * SS * 0.92
+            sw = float(r_.uniform(-1.0, 1.0)) * sway * h
+            dr_x = float(r_.uniform(0.3, 1.0)) * droop * h * float(r_.choice([-1.0, 1.0]))
+            w0 = float(r_.uniform(3.6, 6.0))
+            col = palette[int(r_.integers(0, len(palette)))]
+            k_ = float(r_.uniform(0.72, 1.16))
+            c = (int(min(1.0, col[0] * k_) * 255), int(min(1.0, col[1] * k_) * 255), int(min(1.0, col[2] * k_) * 255), 255)
+            left, right = [], []
+            for j in range(13):
+                t = j / 12.0
+                x = bx + sw * t + dr_x * (t ** 3.2)
+                y = SS - h * (t - 0.10 * t ** 4)
+                w = (w0 * (1.0 - t) ** 0.8 + 0.35) if t < 0.999 else 0.2
+                left.append((x - w, y))
+                right.append((x + w, y))
+            d_.polygon(left + right[::-1], fill=c)
+        im.resize((S, S), Image.LANCZOS).save(os.path.join(TEX_DIR, name))
+
+    tuft("tex_grass_tuft.png", [(0.15, 0.25, 0.09), (0.20, 0.30, 0.11), (0.11, 0.20, 0.07), (0.26, 0.32, 0.12)],
+         44, 0.30, 0.92, 0.34, 0.42, 871)
+    tuft("tex_rice_tuft.png", [(0.20, 0.32, 0.11), (0.28, 0.38, 0.13), (0.37, 0.42, 0.16), (0.44, 0.42, 0.18), (0.24, 0.35, 0.10)],
+         36, 0.45, 1.0, 0.20, 0.34, 872)
+
+    # cum la (tileable): nhieu la hinh thon xep chong, trong alpha
+    def leaf_cluster(name, palette, n_leaf, seed_, lmin=12, lmax=30):
+        r_ = np.random.default_rng(seed_)
+        im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        d_ = ImageDraw.Draw(im)
+        for i_ in range(n_leaf):
+            cx = float(r_.uniform(0, S))
+            cy = float(r_.uniform(0, S))
+            ang = float(r_.uniform(0, 2 * math.pi))
+            ln = float(r_.uniform(lmin, lmax))
+            wd = ln * float(r_.uniform(0.32, 0.52))
+            col = palette[int(r_.integers(0, len(palette)))]
+            k_ = float(r_.uniform(0.55, 1.25))
+            c = (int(min(1.0, col[0] * k_) * 255), int(min(1.0, col[1] * k_) * 255), int(min(1.0, col[2] * k_) * 255), 255)
+            ca, sa = math.cos(ang), math.sin(ang)
+            poly = []
+            for j in range(11):
+                t = j / 10.0
+                w = wd * (math.sin(math.pi * (t ** 0.85)) ** 0.75)
+                px = (t - 0.5) * ln
+                poly.append((px * ca - w * sa, px * sa + w * ca))
+            for j in range(10, -1, -1):
+                t = j / 10.0
+                w = wd * (math.sin(math.pi * (t ** 0.85)) ** 0.75)
+                px = (t - 0.5) * ln
+                poly.append((px * ca + w * sa, px * sa - w * ca))
+            for ox in (-S, 0, S):
+                for oy in (-S, 0, S):
+                    d_.polygon([(cx + x_ + ox, cy + y_ + oy) for x_, y_ in poly], fill=c)
+        im.save(os.path.join(TEX_DIR, name))
+
+    leaf_cluster("tex_leaf_cluster.png", [(0.05, 0.10, 0.045), (0.08, 0.15, 0.06), (0.04, 0.08, 0.04), (0.11, 0.19, 0.07),
+                                          (0.07, 0.13, 0.05), (0.13, 0.21, 0.08)], 420, 873, 10, 24)
+    leaf_cluster("tex_leaf_cluster_light.png", [(0.09, 0.17, 0.07), (0.12, 0.22, 0.08), (0.07, 0.13, 0.06), (0.16, 0.25, 0.09),
+                                                (0.10, 0.19, 0.07)], 320, 874, 9, 22)
+
+    # la chuoi (RGBA, phu kin quad: cuong o v=0 -> ngon o v=1), gan giua + van doc + vet rach
+    def banana_leaf(name, c_base, c_rib, c_blot, seed_, torn, blotch):
+        r_ = np.random.default_rng(seed_)
+        W, H = 160, 512
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        v = yy / (H - 1)
+        u = (xx - (W * 0.5 + 4.0 * np.sin(v * 5.2))) / (W * 0.5)
+        prof = np.clip(np.sin(np.pi * (0.045 + 0.955 * v) ** 0.62), 0.0, None) ** 0.38
+        half = 0.93 * prof + 0.035 * np.sin(v * 23.0) * np.sin(v * 5.3)
+        inside = (np.abs(u) < half) & (v > 0.01) & (v < 0.985)
+        rib = (np.abs(u) < 0.045) & inside
+        veins = 0.5 + 0.5 * np.sin(u * 46.0 + 0.9 * np.sin(v * 8.0))
+        n = fbm(H, W, 8, 4, 4, seed_ + 1)
+        n2 = fbm(H, W, 5, 3, 4, seed_ + 2)
+        edge = np.abs(u) / np.maximum(half, 1e-3)
+        shade = 0.80 + 0.20 * veins + 0.26 * (n - 0.5) - 0.20 * edge ** 2 - 0.10 * v
+        col = np.array(c_base, dtype=np.float32)[None, None, :] * shade[..., None]
+        col[rib] = np.array(c_rib, dtype=np.float32) * (0.85 + 0.3 * n[rib][:, None])
+        bl = (n2 > (1.0 - blotch)).astype(np.float32)[..., None] * inside[..., None]
+        col = col * (1.0 - bl * 0.75) + np.array(c_blot, dtype=np.float32)[None, None, :] * (bl * 0.75)
+        alpha = inside.astype(np.float32)
+        for _ in range(int(torn * 12)):
+            ty = int(r_.uniform(0.06, 0.94) * H)
+            side = float(r_.choice([-1.0, 1.0]))
+            hh = int(r_.uniform(0.8, 2.0))
+            dd = float(r_.uniform(0.18, 0.7))
+            y0_, y1_ = max(0, ty - hh), min(H, ty + hh + 1)
+            cut = (side * u[y0_:y1_]) > (half[y0_:y1_] * (1.0 - dd))
+            alpha[y0_:y1_] = np.where(cut, 0.0, alpha[y0_:y1_])
+        arr = np.dstack([np.clip(col, 0, 1), alpha])
+        Image.fromarray((arr * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(TEX_DIR, name))
+
+    banana_leaf("tex_banana_leaf.png", (0.17, 0.33, 0.11), (0.34, 0.46, 0.20), (0.36, 0.34, 0.14), 881, 0.35, 0.80)
+    banana_leaf("tex_banana_leaf_old.png", (0.33, 0.33, 0.13), (0.48, 0.44, 0.22), (0.42, 0.26, 0.10), 882, 0.95, 0.62)
+
 
 # =====================================================================
 # 1. MOTORBIKE + DRIVER (Assets/Models/motorbike.glb)
@@ -108,27 +259,27 @@ def ensure_road_textures():
 # =====================================================================
 def build_motorbike_glb():
     B = GLBBuilder()
-    B.add_mat("bk_maroon", (0.42, 0.08, 0.07), rough=0.28, metal=0.25)
-    B.add_mat("bk_cream", (0.84, 0.81, 0.72), rough=0.36)
-    B.add_mat("bk_black", (0.06, 0.06, 0.07), rough=0.55)
-    B.add_mat("bk_rubber", (0.04, 0.04, 0.045), rough=0.88)
-    B.add_mat("bk_chrome", (0.76, 0.78, 0.80), rough=0.18, metal=0.92)
-    B.add_mat("bk_mirror", (0.75, 0.82, 0.88), rough=0.05, metal=0.96)
-    B.add_mat("bk_seat", (0.09, 0.08, 0.075), rough=0.62)
-    B.add_mat("bk_headlight", (1.0, 0.96, 0.84), rough=0.15, emit=(1.0, 0.92, 0.72))
-    B.add_mat("bk_taillight", (0.92, 0.10, 0.08), rough=0.25, emit=(1.0, 0.12, 0.08))
-    B.add_mat("bk_amber", (0.95, 0.52, 0.08), rough=0.28, emit=(0.45, 0.22, 0.02))
-    B.add_mat("bk_speedo", (1.0, 1.0, 1.0), rough=0.22, tex_file="tex_speedo.png", emit=(0.75, 0.92, 0.78))
-    B.add_mat("bk_plate", (0.86, 0.86, 0.82), rough=0.52)
+    B.add_mat("bk_maroon", _s2l(0.42, 0.08, 0.07), rough=0.28, metal=0.25)
+    B.add_mat("bk_cream", _s2l(0.84, 0.81, 0.72), rough=0.36)
+    B.add_mat("bk_black", _s2l(0.06, 0.06, 0.07), rough=0.55)
+    B.add_mat("bk_rubber", _s2l(0.04, 0.04, 0.045), rough=0.88)
+    B.add_mat("bk_chrome", _s2l(0.76, 0.78, 0.80), rough=0.18, metal=0.92)
+    B.add_mat("bk_mirror", _s2l(0.75, 0.82, 0.88), rough=0.05, metal=0.96)
+    B.add_mat("bk_seat", _s2l(0.09, 0.08, 0.075), rough=0.62)
+    B.add_mat("bk_headlight", _s2l(1.0, 0.96, 0.84), rough=0.15, emit=(1.0, 0.92, 0.72))
+    B.add_mat("bk_taillight", _s2l(0.92, 0.10, 0.08), rough=0.25, emit=(1.0, 0.12, 0.08))
+    B.add_mat("bk_amber", _s2l(0.95, 0.52, 0.08), rough=0.28, emit=(0.45, 0.22, 0.02))
+    B.add_mat("bk_speedo", _s2l(1.0, 1.0, 1.0), rough=0.22, tex_file="tex_speedo.png", emit=(0.75, 0.92, 0.78))
+    B.add_mat("bk_plate", _s2l(0.86, 0.86, 0.82), rough=0.52)
 
-    B.add_mat("dr_jacket", (1.0, 1.0, 1.0), rough=0.82, tex_file="tex_driver_jacket.png")
-    B.add_mat("dr_collar", (0.20, 0.24, 0.18), rough=0.86)
-    B.add_mat("dr_pants", (0.13, 0.15, 0.20), rough=0.88)
-    B.add_mat("dr_skin", (0.64, 0.49, 0.37), rough=0.80)
-    B.add_mat("dr_hair", (0.12, 0.11, 0.10), rough=0.88)
-    B.add_mat("dr_helmet", (0.16, 0.24, 0.36), rough=0.28, metal=0.12)
-    B.add_mat("dr_strap", (0.08, 0.08, 0.09), rough=0.75)
-    B.add_mat("dr_shoe", (0.10, 0.08, 0.07), rough=0.76)
+    B.add_mat("dr_jacket", _s2l(1.0, 1.0, 1.0), rough=0.82, tex_file="tex_driver_jacket.png")
+    B.add_mat("dr_collar", _s2l(0.20, 0.24, 0.18), rough=0.86)
+    B.add_mat("dr_pants", _s2l(0.13, 0.15, 0.20), rough=0.88)
+    B.add_mat("dr_skin", _s2l(0.64, 0.49, 0.37), rough=0.80)
+    B.add_mat("dr_hair", _s2l(0.12, 0.11, 0.10), rough=0.88)
+    B.add_mat("dr_helmet", _s2l(0.16, 0.24, 0.36), rough=0.28, metal=0.12)
+    B.add_mat("dr_strap", _s2l(0.08, 0.08, 0.09), rough=0.75)
+    B.add_mat("dr_shoe", _s2l(0.10, 0.08, 0.07), rough=0.76)
 
     BK = B.new_group("Bike", origin=(0.0, 0.0, 0.0))
     half_pi = math.pi * 0.5
@@ -234,85 +385,189 @@ def build_motorbike_glb():
 # 2. BLINDFOLDED OLD MAN (Assets/Models/old_man.glb)
 #    Mat huong -Z, +Y len tren, tay phai (+X) chong gay truc/go.
 # =====================================================================
+def _s2l(r, g, b):
+    """Mau sRGB (0..1) -> linear cho baseColorFactor cua glTF."""
+    def c(v):
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return (c(r), c(g), c(b))
+
+
 def build_old_man_glb():
+    """Ong gia bi mu dung ben duong: lung khom, gay guoc, ao ba ba nau rach, quan vai, chan tran,
+    khan bit mat co vet do sam lo mot hoc mat den ngau, mieng he ho thieu rang, chom rau bac."""
     B = GLBBuilder()
-    B.add_mat("om_skin", (0.58, 0.48, 0.39), rough=0.86)
-    B.add_mat("om_skin_dark", (0.44, 0.35, 0.28), rough=0.90)
-    B.add_mat("om_shirt", (1.0, 1.0, 1.0), rough=0.92, tex_file="tex_old_cloth.png")
-    B.add_mat("om_pants", (0.13, 0.12, 0.11), rough=0.94)
+    B.add_mat("om_skin", (1.0, 1.0, 1.0), rough=0.86, tex_file="tex_old_skin.png")
+    B.add_mat("om_skin_dark", _s2l(0.30, 0.24, 0.19), rough=0.92)
+    B.add_mat("om_socket", _s2l(0.025, 0.02, 0.018), rough=0.55)
+    B.add_mat("om_mouth", _s2l(0.10, 0.035, 0.035), rough=0.55)
+    B.add_mat("om_teeth", _s2l(0.60, 0.52, 0.33), rough=0.45)
+    B.add_mat("om_shirt", (1.0, 1.0, 1.0), rough=0.93, tex_file="tex_old_cloth.png")
+    B.add_mat("om_shirt_dark", _s2l(0.17, 0.13, 0.09), rough=0.95)
+    B.add_mat("om_patch", _s2l(0.30, 0.27, 0.21), rough=0.96)
+    B.add_mat("om_pants", (1.0, 1.0, 1.0), rough=0.95, tex_file="tex_old_pants.png")
     B.add_mat("om_blindfold", (1.0, 1.0, 1.0), rough=0.90, tex_file="tex_blindfold.png")
-    B.add_mat("om_hair", (0.66, 0.65, 0.62), rough=0.88)
-    B.add_mat("om_cane", (0.34, 0.23, 0.12), rough=0.68, tex_file="tex_dark_wood.png")
-    B.add_mat("om_cane_node", (0.22, 0.15, 0.08), rough=0.75)
-    B.add_mat("om_sandal", (0.16, 0.14, 0.12), rough=0.85)
+    B.add_mat("om_hair", _s2l(0.46, 0.45, 0.43), rough=0.9)
+    B.add_mat("om_cane", (1.0, 1.0, 1.0), rough=0.66, tex_file="tex_dark_wood.png")
+    B.add_mat("om_cane_node", _s2l(0.24, 0.16, 0.09), rough=0.75)
 
     BD = B.new_group("Body", origin=(0.0, 0.0, 0.0))
+    rng = np.random.default_rng(77)
 
-    # Dep cu, ban chan gay, ong quan vai den rong & lung hoi cong
+    # ---------------- chan tran + ong quan vai den
     for sx in (-1.0, 1.0):
-        BD.box("om_sandal", (0.10, 0.024, 0.25), (sx * 0.105, 0.012, -0.04))
-        BD.box("om_sandal", (0.104, 0.018, 0.07), (sx * 0.105, 0.036, -0.08))
-        BD.ellipsoid("om_skin", (0.042, 0.028, 0.095), (sx * 0.105, 0.036, -0.04), segs=10, rings=6)
-        BD.limb("om_skin", (sx * 0.105, 0.04, -0.01), (sx * 0.105, 0.16, -0.005), 0.034, 0.038, segs=10)
-        BD.limb("om_pants", (sx * 0.105, 0.14, -0.005), (sx * 0.102, 0.50, -0.015), 0.076, 0.070, segs=12)
-        BD.limb("om_pants", (sx * 0.102, 0.50, -0.015), (sx * 0.095, 0.86, 0.01), 0.074, 0.082, segs=12)
+        # ban chan gay, got chan, mu chan
+        BD.ellipsoid("om_skin", (0.043, 0.030, 0.100), (sx * 0.108, 0.032, -0.030), segs=12, rings=7, tile=0.45)
+        BD.ellipsoid("om_skin", (0.040, 0.044, 0.048), (sx * 0.108, 0.042, 0.042), segs=12, rings=7, tile=0.45)
+        BD.limb("om_skin", (sx * 0.106, 0.072, 0.020), (sx * 0.106, 0.036, -0.068), 0.036, 0.030, segs=10, tile=0.35)
+        # 5 ngon chan (ngon cai phia trong)
+        for ti in range(5):
+            tx = sx * (0.108 - 0.034 + ti * 0.0165)
+            tz = -0.128 - (0.012 if ti == 0 else 0.004 * (4 - ti))
+            r_t = 0.0125 - ti * 0.0013
+            BD.ellipsoid("om_skin", (r_t, r_t * 0.9, r_t * 1.75), (tx, 0.016, tz), segs=8, rings=5, tile=0.25)
+            BD.ellipsoid("om_skin_dark", (r_t * 0.7, r_t * 0.28, r_t * 0.8), (tx, 0.027, tz - 0.002), segs=6, rings=3)
+        # mat ca, ong chan co xuong, bap chuoi
+        BD.ellipsoid("om_skin", (0.014, 0.018, 0.016), (sx * 0.074, 0.085, 0.012), segs=8, rings=5)
+        BD.ellipsoid("om_skin", (0.014, 0.018, 0.016), (sx * 0.142, 0.080, 0.012), segs=8, rings=5)
+        BD.limb("om_skin", (sx * 0.106, 0.070, 0.012), (sx * 0.100, 0.32, 0.000), 0.034, 0.044, segs=10, tile=0.35)
+        BD.limb("om_skin", (sx * 0.100, 0.32, 0.000), (sx * 0.098, 0.50, -0.020), 0.046, 0.056, segs=10, tile=0.35)
+        BD.ellipsoid("om_skin", (0.040, 0.085, 0.046), (sx * 0.102, 0.36, 0.034), segs=10, rings=6, tile=0.35)
+        BD.limb("om_skin", (sx * 0.106, 0.09, -0.020), (sx * 0.098, 0.47, -0.052), 0.013, 0.016, segs=6, tile=0.3)
+        # quan vai den rong, ong xan toi tren mat ca, mep vai rach
+        BD.limb("om_pants", (sx * 0.105, 0.89, 0.015), (sx * 0.104, 0.50, -0.012), 0.100, 0.092, segs=12, tile=0.55)
+        BD.limb("om_pants", (sx * 0.104, 0.52, -0.012), (sx * 0.106, 0.235, 0.004), 0.090, 0.082, segs=12, tile=0.55)
+        BD.ellipsoid("om_pants", (0.080, 0.085, 0.085), (sx * 0.100, 0.48, -0.030), segs=10, rings=6, tile=0.5)
+        for k in range(6):
+            a = 2 * math.pi * k / 6.0 + 0.4
+            BD.box("om_pants", (0.042, 0.070, 0.024),
+                   (sx * 0.106 + 0.062 * math.cos(a), 0.205 + float(rng.uniform(-0.02, 0.02)), 0.004 + 0.058 * math.sin(a)),
+                   rot=(0.0, -a, float(rng.uniform(-0.25, 0.25))), tile=0.4)
+        # mieng va tren ong quan
+        BD.box("om_patch", (0.062, 0.076, 0.012), (sx * 0.106 + 0.004, 0.690, -0.091), rot=(-0.06, 0.0, float(rng.uniform(-0.2, 0.2))), tile=0.3)
+        if sx > 0:
+            BD.box("om_patch", (0.055, 0.070, 0.012), (0.086, 0.420, -0.083), rot=(0.04, 0.0, 0.15), tile=0.3)
 
-    BD.ellipsoid("om_pants", (0.17, 0.11, 0.125), (0.0, 0.87, 0.01), segs=14, rings=8)
-    # Than ao ba ba nau son cu (co ta ao xoe nhe phia duoi + hang khuy giua nguc)
-    BD.cyl("om_shirt", 0.195, 0.165, 0.24, (0.0, 0.88, 0.005), segs=16, tile=0.45)  # vat ao ba ba
-    BD.limb("om_shirt", (0.0, 0.94, 0.01), (0.0, 1.38, -0.025), 0.162, 0.172, segs=16, tile=0.50)
-    BD.ellipsoid("om_shirt", (0.215, 0.085, 0.115), (0.0, 1.37, -0.025), segs=16, rings=8, tile=0.45)
-    BD.cyl("om_shirt", 0.064, 0.060, 0.055, (0.0, 1.43, -0.022), segs=12, tile=0.3)
-    for ky in (0.94, 1.05, 1.16, 1.27, 1.37):
-        BD.ellipsoid("om_cane_node", (0.009, 0.009, 0.008), (0.0, ky, -0.175), segs=6, rings=4)
-    BD.limb("om_skin", (0.0, 1.41, -0.018), (0.0, 1.49, -0.015), 0.044, 0.040, segs=12)
+    # ---------------- hong, ao ba ba (vat xoe phu mong, lung khom, vai rui)
+    BD.ellipsoid("om_pants", (0.165, 0.115, 0.125), (0.0, 0.885, 0.015), segs=14, rings=8, tile=0.5)
+    BD.cyl("om_shirt", 0.188, 0.158, 0.235, (0.0, 0.832, 0.012), segs=18, tile=0.55)        # vat ao ba ba xoe phu mong
+    BD.limb("om_shirt", (0.0, 0.94, 0.012), (0.0, 1.17, -0.012), 0.158, 0.160, segs=16, tile=0.55)
+    BD.limb("om_shirt", (0.0, 1.07, -0.008), (0.0, 1.36, 0.040), 0.150, 0.128, segs=16, tile=0.55)
+    BD.ellipsoid("om_shirt", (0.112, 0.112, 0.100), (0.0, 1.355, 0.072), segs=12, rings=7, tile=0.5)
+    BD.ellipsoid("om_shirt", (0.156, 0.080, 0.094), (0.0, 1.350, 0.010), segs=14, rings=8, tile=0.5)
+    for sx in (-1.0, 1.0):
+        BD.ellipsoid("om_shirt", (0.056, 0.054, 0.068), (sx * 0.152, 1.345, 0.008), segs=12, rings=7, tile=0.45)
+    # co ao ba ba + khuy ao truoc nguc
+    BD.cyl("om_shirt_dark", 0.072, 0.060, 0.045, (0.0, 1.428, 0.004), rot=(-0.18, 0.0, 0.0), segs=14, tile=0.3)
+    BD.box("om_shirt_dark", (0.013, 0.11, 0.008), (-0.026, 1.382, -0.112), rot=(0.38, 0.30, 0.0), tile=0.3)
+    BD.box("om_shirt_dark", (0.013, 0.11, 0.008), (0.026, 1.382, -0.112), rot=(0.38, -0.30, 0.0), tile=0.3)
+    front_pts = [(1.34, -0.108), (1.26, -0.152), (1.16, -0.164), (1.06, -0.160), (0.96, -0.152), (0.86, -0.140)]
+    for i_ in range(len(front_pts) - 1):
+        BD.limb("om_shirt_dark", (0.0, front_pts[i_][0], front_pts[i_][1] - 0.004),
+                (0.0, front_pts[i_ + 1][0], front_pts[i_ + 1][1] - 0.004), 0.0045, segs=5, tile=0.3)
+    for by, bz in front_pts[:5]:
+        BD.ellipsoid("om_cane_node", (0.010, 0.010, 0.008), (0.0, by, bz - 0.006), segs=6, rings=4)
 
-    # Tay trai (-X) buong thong gay guoc; Tay phai (+X) dua ra chong gay go
-    BD.limb("om_shirt", (-0.195, 1.36, -0.02), (-0.225, 1.09, -0.03), 0.054, 0.048, segs=12, tile=0.4)
-    BD.limb("om_shirt", (-0.225, 1.09, -0.03), (-0.215, 0.85, -0.065), 0.046, 0.040, segs=12, tile=0.4)
-    BD.ellipsoid("om_skin", (0.032, 0.058, 0.038), (-0.215, 0.81, -0.072), segs=10, rings=6)
+    # ---------------- tay phai (+X) chong gay; tay trai (-X) buong thong, ngon dai gay guoc
+    BD.limb("om_shirt", (0.152, 1.345, 0.010), (0.242, 1.105, -0.045), 0.056, 0.050, segs=12, tile=0.45)
+    BD.ellipsoid("om_shirt", (0.054, 0.054, 0.054), (0.242, 1.105, -0.045), segs=10, rings=6, tile=0.4)
+    BD.limb("om_shirt", (0.242, 1.105, -0.045), (0.266, 0.955, -0.150), 0.050, 0.044, segs=12, tile=0.45)
+    BD.cyl("om_shirt_dark", 0.046, 0.044, 0.014, (0.267, 0.948, -0.155), rot=(-0.95, 0.0, 0.0), segs=12)
+    BD.ellipsoid("om_skin", (0.034, 0.040, 0.046), (0.270, 0.928, -0.168), segs=10, rings=7, tile=0.3)
+    for fi in range(4):
+        fx = 0.270 + (fi - 1.5) * 0.016
+        BD.limb("om_skin", (fx, 0.925, -0.190), (fx - 0.004, 0.882, -0.216), 0.0085, 0.0065, segs=6, tile=0.2)
+        BD.limb("om_skin", (fx - 0.004, 0.882, -0.216), (fx + 0.004, 0.905, -0.200), 0.0065, 0.0055, segs=6, tile=0.2)
+    BD.limb("om_skin", (0.248, 0.935, -0.160), (0.238, 0.905, -0.186), 0.010, 0.008, segs=6, tile=0.2)
 
-    BD.limb("om_shirt", (0.195, 1.36, -0.02), (0.245, 1.10, -0.06), 0.054, 0.048, segs=12, tile=0.4)
-    BD.limb("om_shirt", (0.245, 1.10, -0.06), (0.255, 0.94, -0.175), 0.046, 0.040, segs=12, tile=0.4)
-    BD.ellipsoid("om_skin", (0.040, 0.042, 0.048), (0.258, 0.92, -0.185), segs=10, rings=6)
+    BD.limb("om_shirt", (-0.152, 1.345, 0.010), (-0.226, 1.085, -0.025), 0.056, 0.050, segs=12, tile=0.45)
+    BD.ellipsoid("om_shirt", (0.052, 0.052, 0.052), (-0.226, 1.085, -0.025), segs=10, rings=6, tile=0.4)
+    BD.limb("om_shirt", (-0.226, 1.085, -0.025), (-0.214, 0.845, -0.080), 0.048, 0.042, segs=12, tile=0.45)
+    BD.cyl("om_shirt_dark", 0.044, 0.042, 0.014, (-0.214, 0.838, -0.084), rot=(-0.12, 0.0, 0.0), segs=12)
+    BD.ellipsoid("om_skin", (0.030, 0.052, 0.040), (-0.217, 0.790, -0.092), segs=10, rings=7, tile=0.3)
+    for fi in range(4):
+        fx = -0.214 + (fi - 1.5) * 0.014
+        BD.limb("om_skin", (fx, 0.748, -0.100), (fx + 0.002, 0.706, -0.118), 0.0080, 0.0062, segs=6, tile=0.2)
+        BD.limb("om_skin", (fx + 0.002, 0.706, -0.118), (fx + 0.006, 0.688, -0.108), 0.0062, 0.005, segs=6, tile=0.2)
+    BD.limb("om_skin", (-0.192, 0.790, -0.100), (-0.182, 0.752, -0.120), 0.010, 0.008, segs=6, tile=0.2)
 
-    # Gay truc / go gia co dot mau san sui & tay cam cong
-    cane_pts = [
-        (0.275, 0.0, -0.205),
-        (0.270, 0.25, -0.198),
-        (0.264, 0.50, -0.192),
-        (0.262, 0.74, -0.188),
-        (0.258, 0.96, -0.185),
-    ]
+    # ---------------- gay truc go gia co dot + tay cam cong
+    cane_pts = [(0.292, 0.0, -0.232), (0.284, 0.24, -0.222), (0.274, 0.48, -0.208), (0.268, 0.70, -0.196),
+                (0.263, 0.93, -0.180), (0.258, 1.02, -0.170)]
     for i in range(len(cane_pts) - 1):
-        BD.limb("om_cane", cane_pts[i], cane_pts[i + 1], 0.020, 0.019, segs=10, tile=0.35)
+        BD.limb("om_cane", cane_pts[i], cane_pts[i + 1], 0.021, 0.0195, segs=10, tile=0.32)
         if i > 0:
-            BD.torus("om_cane_node", 0.020, 0.0045, cane_pts[i], major_segs=12, minor_segs=6)
-    BD.limb("om_cane", (0.258, 0.96, -0.185), (0.255, 0.985, -0.115), 0.020, 0.018, segs=10)
+            BD.torus("om_cane_node", 0.0205, 0.005, cane_pts[i], major_segs=12, minor_segs=6)
+    BD.limb("om_cane", (0.258, 1.02, -0.170), (0.252, 1.062, -0.120), 0.020, 0.017, segs=10, tile=0.3)
+    BD.ellipsoid("om_cane_node", (0.024, 0.024, 0.024), (0.250, 1.068, -0.112), segs=10, rings=6)
 
-    # --- DAU ONG GIA (Node rieng 'Head' xoay quanh co tai (0.0, 1.45, -0.015)) ---
-    hpiv = (0.0, 1.45, -0.015)
+    # ---------------- co gay, gan noi, cuon hong
+    BD.limb("om_skin", (0.0, 1.405, 0.005), (0.0, 1.475, -0.008), 0.046, 0.040, segs=12, tile=0.3)
+    BD.limb("om_skin", (-0.030, 1.415, 0.010), (0.0, 1.470, -0.040), 0.010, 0.009, segs=6, tile=0.2)
+    BD.limb("om_skin", (0.030, 1.415, 0.010), (0.0, 1.470, -0.040), 0.010, 0.009, segs=6, tile=0.2)
+    BD.ellipsoid("om_skin", (0.014, 0.018, 0.012), (0.0, 1.445, -0.045), segs=8, rings=5)
+
+    # ---------------- DAU ONG GIA (Node rieng 'Head' xoay quanh co)
+    hpiv = (0.0, 1.44, -0.018)
     HD = B.new_group("Head", origin=hpiv)
-    hx, hy, hz = 0.0, 1.565, -0.030
-    HD.ellipsoid("om_skin", (0.094, 0.118, 0.104), (hx, hy, hz), segs=18, rings=12)
-    # Go ma cao, ham gay, cam, mui, hoc mieng & nep nhan
+    # so dong, mat dai hom, go ma, ma hom
+    HD.ellipsoid("om_skin", (0.094, 0.104, 0.106), (0.0, 1.585, -0.030), segs=20, rings=12, tile=0.45)
+    HD.ellipsoid("om_skin", (0.079, 0.116, 0.076), (0.0, 1.552, -0.062), segs=20, rings=12, tile=0.4)
+    HD.ellipsoid("om_skin", (0.070, 0.020, 0.026), (0.0, 1.602, -0.112), segs=12, rings=6, tile=0.3)
     for sx in (-1.0, 1.0):
-        HD.ellipsoid("om_skin", (0.032, 0.026, 0.034), (sx * 0.064, hy - 0.022, hz - 0.072), segs=10, rings=6)
-        HD.ellipsoid("om_skin_dark", (0.024, 0.028, 0.020), (sx * 0.056, hy - 0.055, hz - 0.065), segs=8, rings=6)
-        HD.ellipsoid("om_skin", (0.016, 0.038, 0.026), (sx * 0.096, hy - 0.01, hz + 0.005), segs=8, rings=6)
-    HD.ellipsoid("om_skin", (0.018, 0.028, 0.026), (hx, hy - 0.024, hz - 0.102), segs=10, rings=6)  # mui
-    HD.ellipsoid("om_skin", (0.036, 0.028, 0.034), (hx, hy - 0.088, hz - 0.072), segs=10, rings=6)  # cam
-    HD.box("om_skin_dark", (0.046, 0.008, 0.012), (hx, hy - 0.064, hz - 0.090))                     # mieng
-    # Toc bac thua phia sau & chom rau bac duoi cam
-    HD.ellipsoid("om_hair", (0.097, 0.096, 0.098), (hx, hy + 0.024, hz + 0.016), segs=14, rings=10)
-    HD.cyl("om_hair", 0.006, 0.024, 0.065, (hx, hy - 0.125, hz - 0.078), rot=(0.15, 0.0, 0.0), segs=8)
-
-    # Dai vai tho cu quan kin hai mat (2 lop cheo nhe + nut that & duoi vai sau gay)
-    HD.cyl("om_blindfold", 0.102, 0.100, 0.058, (hx, hy + 0.012, hz - 0.002), segs=20, tile=0.35)
-    HD.cyl("om_blindfold", 0.104, 0.103, 0.032, (hx, hy + 0.010, hz - 0.002), rot=(0.0, 0.0, 0.10), segs=20, tile=0.35)
-    HD.ellipsoid("om_blindfold", (0.034, 0.026, 0.026), (hx, hy + 0.008, hz + 0.104), segs=10, rings=6)
-    HD.box("om_blindfold", (0.028, 0.12, 0.010), (hx + 0.018, hy - 0.045, hz + 0.112), rot=(-0.24, 0.0, 0.14), tile=0.25)
-    HD.box("om_blindfold", (0.024, 0.10, 0.010), (hx - 0.016, hy - 0.038, hz + 0.110), rot=(-0.20, 0.0, -0.16), tile=0.25)
+        HD.ellipsoid("om_skin", (0.031, 0.024, 0.030), (sx * 0.056, 1.566, -0.104), segs=10, rings=6, tile=0.3)
+        HD.ellipsoid("om_skin_dark", (0.016, 0.042, 0.026), (sx * 0.050, 1.530, -0.110), segs=10, rings=6)
+        # hoc mat den sau (truoc mat may, hai mat deu la ho den)
+        HD.ellipsoid("om_socket", (0.023, 0.016, 0.012), (sx * 0.035, 1.578, -0.128), segs=10, rings=6)
+        HD.ellipsoid("om_skin_dark", (0.026, 0.006, 0.012), (sx * 0.035, 1.589, -0.129), segs=8, rings=4)
+    # mui & lo mui
+    HD.limb("om_skin", (0.0, 1.598, -0.128), (0.0, 1.560, -0.162), 0.012, 0.016, segs=8, tile=0.25)
+    HD.ellipsoid("om_skin", (0.019, 0.018, 0.024), (0.0, 1.548, -0.170), segs=10, rings=6, tile=0.3)
+    for sx in (-1.0, 1.0):
+        HD.ellipsoid("om_socket", (0.007, 0.005, 0.007), (sx * 0.011, 1.539, -0.166), segs=6, rings=4)
+        HD.limb("om_skin_dark", (sx * 0.016, 1.552, -0.148), (sx * 0.032, 1.503, -0.124), 0.004, 0.003, segs=6)
+    # mieng he ho thieu rang
+    HD.ellipsoid("om_mouth", (0.027, 0.018, 0.014), (0.0, 1.506, -0.132), segs=10, rings=6)
+    HD.ellipsoid("om_skin_dark", (0.031, 0.008, 0.012), (0.0, 1.520, -0.136), segs=10, rings=5)
+    HD.ellipsoid("om_skin_dark", (0.027, 0.009, 0.012), (0.0, 1.491, -0.133), segs=10, rings=5)
+    for tx_, ty_, th_, tr_ in [(-0.015, 1.512, 0.011, 0.10), (-0.004, 1.512, 0.013, -0.05), (0.016, 1.511, 0.008, 0.18)]:
+        HD.box("om_teeth", (0.008, th_, 0.004), (tx_, ty_, -0.1435), rot=(0.0, 0.0, tr_))
+    # cam, xuong ham, nep nhan
+    HD.ellipsoid("om_skin", (0.026, 0.030, 0.026), (0.0, 1.466, -0.120), segs=10, rings=6, tile=0.3)
+    for sx in (-1.0, 1.0):
+        HD.limb("om_skin", (sx * 0.068, 1.540, -0.078), (sx * 0.020, 1.468, -0.116), 0.016, 0.013, segs=8, tile=0.3)
+    for wi, wy_ in enumerate((1.628, 1.641, 1.654)):
+        HD.limb("om_skin_dark", (-0.050, wy_ - 0.006, -0.100), (0.0, wy_, -0.127 + wi * 0.005), 0.0032, segs=5)
+        HD.limb("om_skin_dark", (0.0, wy_, -0.127 + wi * 0.005), (0.050, wy_ - 0.006, -0.100), 0.0032, segs=5)
+    # tai
+    for sx in (-1.0, 1.0):
+        HD.ellipsoid("om_skin", (0.010, 0.034, 0.022), (sx * 0.097, 1.568, -0.040), rot=(0.0, 0.0, sx * 0.15), segs=10, rings=6, tile=0.3)
+        HD.ellipsoid("om_skin_dark", (0.006, 0.020, 0.012), (sx * 0.102, 1.566, -0.044), segs=8, rings=5)
+    # toc bac thua: vai soi dai sau goc + soi mai toc
+    for p0, p1, r0, r1 in [
+        ((-0.070, 1.640, -0.020), (-0.094, 1.520, 0.000), 0.006, 0.004),
+        ((0.072, 1.640, -0.018), (0.096, 1.530, 0.002), 0.006, 0.004),
+        ((-0.030, 1.660, 0.030), (-0.048, 1.535, 0.066), 0.009, 0.006),
+        ((0.030, 1.660, 0.032), (0.050, 1.525, 0.068), 0.009, 0.006),
+        ((0.000, 1.665, 0.040), (0.008, 1.505, 0.074), 0.010, 0.006),
+        ((-0.056, 1.610, 0.045), (-0.078, 1.520, 0.062), 0.008, 0.005),
+        ((0.058, 1.605, 0.045), (0.082, 1.515, 0.064), 0.008, 0.005),
+        ((-0.050, 1.660, -0.030), (-0.100, 1.560, -0.020), 0.0045, 0.0025),
+        ((0.055, 1.660, -0.030), (0.103, 1.565, -0.018), 0.0045, 0.0025),
+        ((-0.015, 1.676, -0.020), (-0.030, 1.630, -0.090), 0.004, 0.002),
+        ((0.025, 1.672, -0.025), (0.055, 1.628, -0.090), 0.004, 0.002),
+    ]:
+        HD.limb("om_hair", p0, p1, r0, r1, segs=6, tile=0.2)
+    # chom rau bac duoi cam + toc bac phu sau goc
+    HD.ellipsoid("om_hair", (0.026, 0.040, 0.016), (0.0, 1.448, -0.124), segs=10, rings=6, tile=0.3)
+    for bx_, bz_, by_, br_ in [(-0.012, -0.126, 1.408, 0.0050), (0.002, -0.130, 1.398, 0.0055), (0.014, -0.124, 1.414, 0.0042)]:
+        HD.limb("om_hair", (bx_, 1.458, bz_ + 0.004), (bx_ * 0.8, by_, bz_ + 0.016), br_, 0.0022, segs=6, tile=0.2)
+    HD.ellipsoid("om_hair", (0.092, 0.070, 0.070), (0.0, 1.598, 0.018), segs=14, rings=8, tile=0.35)
+    # dai vai tho cu quan mat: 2 lop cheo (lech nhau, lo mot phan hoc mat), nut that + duoi dai sau gay
+    HD.cyl("om_blindfold", 0.0995, 0.0975, 0.076, (0.0, 1.5990, -0.044), rot=(0.05, 0.0, -0.22), segs=24, tile=0.36, caps=False)
+    HD.cyl("om_blindfold", 0.1030, 0.1010, 0.034, (0.0, 1.6130, -0.044), rot=(-0.05, 0.0, -0.32), segs=24, tile=0.36, caps=False)
+    HD.ellipsoid("om_blindfold", (0.034, 0.028, 0.030), (0.0, 1.594, 0.064), segs=10, rings=6, tile=0.2)
+    HD.box("om_blindfold", (0.030, 0.150, 0.010), (0.016, 1.515, 0.084), rot=(-0.14, 0.0, 0.22), tile=0.22)
+    HD.box("om_blindfold", (0.026, 0.120, 0.010), (-0.020, 1.535, 0.086), rot=(-0.10, 0.0, -0.20), tile=0.22)
 
     B.add_marker("MARK_HeadPivot", hpiv)
     B.add_marker("MARK_HeadTop", (0.0, 1.75, -0.03))
@@ -323,37 +578,56 @@ def build_old_man_glb():
 # 3. COUNTRY ROAD ENVIRONMENT (Assets/Models/road.glb)
 #    Toa do Godot Y-up: duong chay doc theo -Z (d = -40 .. 420 -> z = -d, x = 9*sin(d/65)).
 # =====================================================================
+def _leaf_ball(G, mat, center, radii, rng, core_scale=0.6, tile=0.62):
+    """Tan la: vo elip texture cum la alpha (MASK) boc quanh loi la toi dac (khong xuyen thay)."""
+    rot = (0.0, float(rng.uniform(0.0, 6.283)), 0.0)
+    G.ellipsoid(mat, radii, center, rot=rot, segs=12, rings=8, tile=tile)
+    if core_scale > 0.0:
+        G.ellipsoid("leaf_dark", (radii[0] * core_scale, radii[1] * core_scale, radii[2] * core_scale), center, segs=8, rings=5)
+
+
 def _add_banana_tree(G, px, pz, scale, rng):
-    """Cay chuoi ven duong que voi than gia & 7 tau la chuoi xoe cong bat anh den xe."""
+    """Cay chuoi ven duong que: than gia co be la kho, 7-8 tau la chuoi rong (texture alpha) xoe cong bat den."""
     h_stem = 2.05 * scale
-    G.cyl("banana_stem", 0.13 * scale, 0.095 * scale, h_stem, (px, h_stem * 0.5, pz), segs=10)
-    n_leaves = 7
+    G.cyl("banana_stem", 0.135 * scale, 0.092 * scale, h_stem, (px, h_stem * 0.5, pz), segs=10, tile=0.6)
+    # be la kho xep quanh ngon than
+    for k in range(3):
+        a = k * 2.1 + float(rng.uniform(-0.3, 0.3))
+        yb = h_stem * (0.86 + 0.06 * k)
+        G.quad_world("banana_leaf_old",
+                     (px - 0.07 * scale * math.cos(a), yb - 0.35 * scale, pz - 0.07 * scale * math.sin(a)),
+                     (px + 0.07 * scale * math.cos(a), yb - 0.35 * scale, pz + 0.07 * scale * math.sin(a)),
+                     (px + 0.16 * scale * math.cos(a), yb + 0.25 * scale, pz + 0.16 * scale * math.sin(a)),
+                     (px - 0.16 * scale * math.cos(a), yb + 0.25 * scale, pz - 0.16 * scale * math.sin(a)))
+    n_leaves = int(rng.integers(6, 9))
     base_az = float(rng.uniform(0, 2 * math.pi))
     for k in range(n_leaves):
-        az = base_az + k * (2.0 * math.pi / n_leaves) + float(rng.uniform(-0.22, 0.22))
+        az = base_az + k * (2.0 * math.pi / n_leaves) + float(rng.uniform(-0.26, 0.26))
         ca, sa = math.cos(az), math.sin(az)
         nx_p, nz_p = -sa, ca
-        L1, L2 = 0.85 * scale, 1.72 * scale
-        w1, w2 = 0.22 * scale, 0.27 * scale
-        y0 = h_stem - 0.08 * scale
-        y1 = h_stem + float(rng.uniform(0.32, 0.62)) * scale
-        y2 = h_stem - float(rng.uniform(0.18, 0.55)) * scale
-        m_lf = "banana_leaf" if k % 3 != 0 else "banana_leaf_old"
+        L1, L2 = 0.80 * scale, 1.75 * scale
+        w1, w2 = 0.085 * scale, 0.21 * scale
+        y0 = h_stem - 0.06 * scale
+        y1 = h_stem + float(rng.uniform(0.34, 0.66)) * scale
+        y2 = h_stem - float(rng.uniform(0.22, 0.62)) * scale
+        m_lf = "banana_leaf" if not (k % 5 == 0) else "banana_leaf_old"
         # Doan cuong xoe len
         G.quad_world(
             m_lf,
-            (px - nx_p * w1 * 0.4, y0, pz - nz_p * w1 * 0.4),
-            (px + nx_p * w1 * 0.4, y0, pz + nz_p * w1 * 0.4),
+            (px - nx_p * w1, y0, pz - nz_p * w1),
+            (px + nx_p * w1, y0, pz + nz_p * w1),
             (px + ca * L1 + nx_p * w2, y1, pz + sa * L1 + nz_p * w2),
             (px + ca * L1 - nx_p * w2, y1, pz + sa * L1 - nz_p * w2),
+            (0.0, 1.0), (1.0, 1.0), (1.0, 0.42), (0.0, 0.42),
         )
         # Doan ngon la cong ru xuong tu nhien
         G.quad_world(
             m_lf,
             (px + ca * L1 - nx_p * w2, y1, pz + sa * L1 - nz_p * w2),
             (px + ca * L1 + nx_p * w2, y1, pz + sa * L1 + nz_p * w2),
-            (px + ca * L2 + nx_p * w1 * 0.6, y2, pz + sa * L2 + nz_p * w1 * 0.6),
-            (px + ca * L2 - nx_p * w1 * 0.6, y2, pz + sa * L2 - nz_p * w1 * 0.6),
+            (px + ca * L2 + nx_p * w1 * 1.1, y2, pz + sa * L2 + nz_p * w1 * 1.1),
+            (px + ca * L2 - nx_p * w1 * 1.1, y2, pz + sa * L2 - nz_p * w1 * 1.1),
+            (0.0, 0.42), (1.0, 0.42), (1.0, 0.0), (0.0, 0.0),
         )
 
 
@@ -371,12 +645,14 @@ def _add_bamboo_clump(G, px, pz, rng):
         p2 = (px + ox + lean_r * math.cos(lean_ang), h_b, pz + oz + lean_r * math.sin(lean_ang))
         G.limb("bamboo_culm", p0, p1, 0.055, 0.045, segs=7, caps=False)
         G.limb("bamboo_culm", p1, p2, 0.045, 0.024, segs=7, caps=False)
-        # Tan la tre tren ngon
-        for _ in range(2):
-            lx = p2[0] + float(rng.uniform(-0.55, 0.55))
-            ly = p2[1] + float(rng.uniform(-0.65, 0.35))
-            lz = p2[2] + float(rng.uniform(-0.55, 0.55))
-            G.ellipsoid("leaf_bamboo", (0.85, 0.48, 0.85), (lx, ly, lz), segs=8, rings=5)
+        # Tan la tre tren ngon (cum la alpha + loi toi)
+        for _ in range(3):
+            lx = p2[0] + float(rng.uniform(-0.65, 0.65))
+            ly = p2[1] + float(rng.uniform(-0.75, 0.30))
+            lz = p2[2] + float(rng.uniform(-0.65, 0.65))
+            rr_ = float(rng.uniform(0.62, 0.95))
+            G.ellipsoid("leaf_bamboo", (rr_, rr_ * 0.55, rr_), (lx, ly, lz), rot=(0.0, float(rng.uniform(0, 6.28)), 0.0), segs=10, rings=6, tile=0.22)
+            G.ellipsoid("leaf_dark", (rr_ * 0.5, rr_ * 0.3, rr_ * 0.5), (lx, ly, lz), segs=7, rings=4)
 
 
 def _add_rural_house(H, hx, hz, yaw, style, lit, rng):
@@ -437,38 +713,41 @@ def _add_rural_house(H, hx, hz, yaw, style, lit, rng):
 
 def build_road_glb():
     B = GLBBuilder()
-    B.add_mat("rd_road", (1.0, 1.0, 1.0), rough=0.58, tex_file="tex_road.png")
-    B.add_mat("rd_shoulder", (0.34, 0.28, 0.20), rough=0.94, tex_file="tex_dirt_path.png")
-    B.add_mat("rd_ground", (1.0, 1.0, 1.0), rough=0.95, tex_file="tex_grass_field.png")
-    B.add_mat("rd_ditch_water", (0.07, 0.10, 0.10), rough=0.14, metal=0.06)
-    B.add_mat("rd_bund", (0.21, 0.18, 0.12), rough=0.95)
-    B.add_mat("rd_stone", (0.48, 0.49, 0.48), rough=0.82, tex_file="tex_concrete.png")
-    B.add_mat("rd_mile_white", (0.86, 0.86, 0.83), rough=0.72)
-    B.add_mat("rd_mile_red", (0.68, 0.16, 0.14), rough=0.68)
+    L = _s2l
+    B.add_mat("rd_road", (1.0, 1.0, 1.0), rough=0.46, tex_file="tex_road.png")
+    B.add_mat("rd_shoulder", L(0.78, 0.70, 0.56), rough=0.96, tex_file="tex_dirt_path.png")
+    B.add_mat("rd_ground", (0.50, 0.56, 0.48), rough=0.96, tex_file="tex_grass_field.png")
+    B.add_mat("rd_ditch_water", L(0.055, 0.075, 0.085), rough=0.07, metal=0.25)
+    B.add_mat("rd_bund", L(0.72, 0.66, 0.52), rough=0.95, tex_file="tex_dirt_path.png")
+    B.add_mat("rd_stone", (1.0, 1.0, 1.0), rough=0.82, tex_file="tex_concrete.png")
+    B.add_mat("rd_mile_white", L(0.86, 0.86, 0.83), rough=0.72)
+    B.add_mat("rd_mile_red", L(0.68, 0.16, 0.14), rough=0.68)
 
-    B.add_mat("tuft_rice_a", (0.19, 0.33, 0.10), rough=0.86, double_sided=True)
-    B.add_mat("tuft_rice_b", (0.28, 0.37, 0.12), rough=0.86, double_sided=True)
-    B.add_mat("wild_grass", (0.15, 0.27, 0.09), rough=0.88, double_sided=True)
-    B.add_mat("bush_dark", (0.08, 0.16, 0.07), rough=0.92, double_sided=True)
-    B.add_mat("bush_mid", (0.12, 0.22, 0.09), rough=0.90, double_sided=True)
+    MASK = "MASK"
+    B.add_mat("tuft_rice_a", (1.0, 1.0, 1.0), rough=0.86, tex_file="tex_rice_tuft.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.38)
+    B.add_mat("tuft_rice_b", (0.86, 0.92, 0.80), rough=0.86, tex_file="tex_rice_tuft.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.38)
+    B.add_mat("wild_grass", (1.0, 1.0, 1.0), rough=0.88, tex_file="tex_grass_tuft.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.36)
+    B.add_mat("bush_dark", (0.80, 0.86, 0.80), rough=0.92, tex_file="tex_leaf_cluster.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.42)
+    B.add_mat("bush_mid", (1.0, 1.0, 1.0), rough=0.90, tex_file="tex_leaf_cluster_light.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.42)
     B.add_mat("tree_bark", (1.0, 1.0, 1.0), rough=0.92, tex_file="tex_bark.png")
-    B.add_mat("leaf_a", (0.07, 0.15, 0.06), rough=0.92)
-    B.add_mat("leaf_b", (0.10, 0.19, 0.08), rough=0.92)
-    B.add_mat("leaf_dark", (0.04, 0.09, 0.05), rough=0.94)
-    B.add_mat("banana_stem", (0.24, 0.32, 0.15), rough=0.78)
-    B.add_mat("banana_leaf", (0.16, 0.34, 0.11), rough=0.68, double_sided=True)
-    B.add_mat("banana_leaf_old", (0.30, 0.32, 0.12), rough=0.78, double_sided=True)
-    B.add_mat("bamboo_culm", (0.22, 0.33, 0.14), rough=0.58)
-    B.add_mat("leaf_bamboo", (0.11, 0.23, 0.09), rough=0.86)
+    B.add_mat("leaf_a", (0.88, 0.94, 0.84), rough=0.92, tex_file="tex_leaf_cluster.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.42)
+    B.add_mat("leaf_b", (1.0, 1.0, 1.0), rough=0.92, tex_file="tex_leaf_cluster_light.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.42)
+    B.add_mat("leaf_dark", L(0.045, 0.085, 0.050), rough=0.95)
+    B.add_mat("banana_stem", L(0.34, 0.38, 0.22), rough=0.78)
+    B.add_mat("banana_leaf", (1.0, 1.0, 1.0), rough=0.52, tex_file="tex_banana_leaf.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.4)
+    B.add_mat("banana_leaf_old", (1.0, 1.0, 1.0), rough=0.74, tex_file="tex_banana_leaf_old.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.4)
+    B.add_mat("bamboo_culm", L(0.38, 0.44, 0.24), rough=0.55)
+    B.add_mat("leaf_bamboo", (0.92, 0.96, 0.86), rough=0.86, tex_file="tex_leaf_cluster_light.png", double_sided=True, alpha_mode=MASK, alpha_cutoff=0.42)
+    B.add_mat("hill_dark", L(0.060, 0.080, 0.105), rough=1.0)
 
-    B.add_mat("rd_pole", (0.46, 0.46, 0.44), rough=0.88, tex_file="tex_concrete.png")
-    B.add_mat("rd_wire", (0.04, 0.04, 0.045), rough=0.55)
+    B.add_mat("rd_pole", (1.0, 1.0, 1.0), rough=0.88, tex_file="tex_concrete.png")
+    B.add_mat("rd_wire", L(0.05, 0.05, 0.055), rough=0.55)
     B.add_mat("h_plaster", (1.0, 1.0, 1.0), rough=0.90, tex_file="tex_plaster.png")
-    B.add_mat("h_brick", (1.0, 1.0, 1.0), rough=0.90, tex_file="tex_brick.png")
-    B.add_mat("h_roof_tile", (1.0, 1.0, 1.0), rough=0.84, tex_file="tex_roof.png", double_sided=True)
-    B.add_mat("h_roof_tin", (0.34, 0.37, 0.39), rough=0.52, metal=0.45, double_sided=True)
-    B.add_mat("h_wood", (0.28, 0.20, 0.13), rough=0.72, tex_file="tex_dark_wood.png")
-    B.add_mat("h_win_lit", (1.0, 0.78, 0.42), rough=0.35, emit=(0.92, 0.66, 0.30))
+    B.add_mat("h_brick", (0.82, 0.82, 0.82), rough=0.90, tex_file="tex_brick.png")
+    B.add_mat("h_roof_tile", (0.86, 0.86, 0.86), rough=0.84, tex_file="tex_roof.png", double_sided=True)
+    B.add_mat("h_roof_tin", L(0.36, 0.39, 0.42), rough=0.48, metal=0.5, double_sided=True)
+    B.add_mat("h_wood", (0.80, 0.80, 0.80), rough=0.72, tex_file="tex_dark_wood.png")
+    B.add_mat("h_win_lit", L(1.0, 0.82, 0.55), rough=0.35, emit=(1.0, 0.56, 0.22))
 
     D0, D1 = -40.0, 420.0
     HALF_W = 1.72
@@ -529,42 +808,46 @@ def build_road_glb():
                 ang = -math.atan(road_dx(dm))
                 FL.box("rd_bund", (0.46, 0.18, 8.3), (wx, 0.07, -dm), rot=(0.0, ang, 0.0))
 
-    # Khom lua 2 la cheo 3D + Co dai ven le duong
-    for _ in range(950):
+    # Khom lua (the la alpha 3 la cheo) + co lau ven le duong
+    for _ in range(1250):
         d = float(rng.uniform(D0, D1))
         side = float(rng.choice([-1.0, 1.0]))
-        off = float(rng.uniform(4.1, 13.5) if rng.random() < 0.74 else rng.uniform(13.5, 28.0))
+        off = float(rng.uniform(4.0, 13.5) if rng.random() < 0.74 else rng.uniform(13.5, 28.0))
         wx = road_cx(d) + side * off
         if in_house_estate_zone(d, wx):
             continue
         wz = -d
-        hs = float(rng.uniform(0.36, 0.56))
+        hs = float(rng.uniform(0.50, 0.86))
+        wq = hs * float(rng.uniform(0.62, 0.80))
         mr = "tuft_rice_a" if rng.random() < 0.55 else "tuft_rice_b"
-        for ang in (0.3, 1.85):
-            ar = ang + float(rng.uniform(-0.3, 0.3))
-            dx, dz = 0.15 * math.cos(ar), 0.15 * math.sin(ar)
+        a0 = float(rng.uniform(0, math.pi))
+        for k in range(3):
+            ar = a0 + k * (math.pi / 3.0) + float(rng.uniform(-0.2, 0.2))
+            dx, dz = wq * math.cos(ar), wq * math.sin(ar)
             FL.quad_world(mr, (wx - dx, 0.0, wz - dz), (wx + dx, 0.0, wz + dz),
-                          (wx + dx * 1.4, hs, wz + dz * 1.4), (wx - dx * 1.4, hs, wz - dz * 1.4))
+                          (wx + dx, hs, wz + dz), (wx - dx, hs, wz - dz))
 
     # Co lau & co dai moc sat hai mep le duong be tong (tao chieu sau can canh khi den xe quet qua)
-    for d in np.arange(-25.0, 410.0, 1.15):
+    for d in np.arange(-25.0, 410.0, 1.05):
         for side in (-1.0, 1.0):
-            if rng.random() < 0.28:
+            if rng.random() < 0.22:
                 continue
             # Chua thoang cho ong gia dung tai d=150 (+X) va loi re nha 3 gian
             if side > 0 and 146.5 <= d <= 153.5:
                 continue
-            off = float(rng.uniform(1.88, 2.75))
+            off = float(rng.uniform(1.90, 2.95))
             wx = road_cx(float(d)) + side * off
             if in_house_estate_zone(float(d), wx):
                 continue
             wz = -float(d + rng.uniform(-0.4, 0.4))
-            hg = float(rng.uniform(0.28, 0.62))
-            for ang in (0.4, 1.9):
-                ar = ang + float(rng.uniform(-0.3, 0.3))
-                dx, dz = 0.14 * math.cos(ar), 0.14 * math.sin(ar)
+            hg = float(rng.uniform(0.36, 0.80))
+            wq = hg * float(rng.uniform(0.75, 1.05))
+            a0 = float(rng.uniform(0, math.pi))
+            for k in range(2):
+                ar = a0 + k * (math.pi / 2.0) + float(rng.uniform(-0.25, 0.25))
+                dx, dz = wq * math.cos(ar), wq * math.sin(ar)
                 FL.quad_world("wild_grass", (wx - dx, 0.0, wz - dz), (wx + dx, 0.0, wz + dz),
-                              (wx + dx * 1.45, hg, wz + dz * 1.45), (wx - dx * 1.45, hg, wz - dz * 1.45))
+                              (wx + dx, hg, wz + dz), (wx - dx, hg, wz - dz))
 
     # 4) Bui cay ven duong (ket hop khoi la mem + nhanh la cheo)
     BU = B.new_group("Bushes")
@@ -580,10 +863,11 @@ def build_road_glb():
         wz = -d
         r = float(rng.uniform(0.45, 0.98))
         mb = "bush_dark" if rng.random() < 0.52 else "bush_mid"
-        BU.ellipsoid(mb, (r, r * 0.68, r * float(rng.uniform(0.9, 1.45))), (wx, r * 0.46, wz), segs=9, rings=6)
-        if rng.random() < 0.65:
-            BU.ellipsoid("bush_mid", (r * 0.68, r * 0.52, r * 0.72),
-                         (wx + float(rng.uniform(-0.45, 0.45)), r * 0.42, wz + float(rng.uniform(-0.45, 0.45))), segs=8, rings=5)
+        asp = float(rng.uniform(0.9, 1.45))
+        _leaf_ball(BU, mb, (wx, r * 0.52, wz), (r * 1.05, r * 0.74, r * 1.05 * asp), rng, 0.58)
+        if rng.random() < 0.7:
+            _leaf_ball(BU, "bush_mid", (wx + float(rng.uniform(-0.55, 0.55)), r * 0.42, wz + float(rng.uniform(-0.55, 0.55))),
+                       (r * 0.72, r * 0.55, r * 0.78), rng, 0.62)
 
     # 5) Cay chuoi que, Bui tre lang & Cay co thu co canh nhanh
     TR = B.new_group("Trees")
@@ -623,16 +907,29 @@ def build_road_glb():
             continue
         wz = -d
         ht = float(rng.uniform(2.8, 4.8))
-        TR.limb("tree_bark", (wx, 0.0, wz), (wx + float(rng.uniform(-0.2, 0.2)), ht * 0.72, wz), 0.21, 0.13, segs=8, tile=0.9)
+        tx_ = wx + float(rng.uniform(-0.2, 0.2))
+        TR.limb("tree_bark", (wx, 0.0, wz), (tx_, ht * 0.72, wz), 0.21, 0.13, segs=8, tile=0.9)
+        TR.limb("tree_bark", (tx_, ht * 0.66, wz), (tx_ + float(rng.uniform(-0.15, 0.15)), ht * 0.98, wz), 0.13, 0.08, segs=7, tile=0.8)
         for k in range(3):
             ba = k * (2.0 * math.pi / 3.0) + float(rng.uniform(-0.4, 0.4))
             bx = wx + math.cos(ba) * float(rng.uniform(0.8, 1.35))
             bz = wz + math.sin(ba) * float(rng.uniform(0.8, 1.35))
             by = ht + float(rng.uniform(-0.2, 0.75))
             TR.limb("tree_bark", (wx, ht * 0.62, wz), (bx, by, bz), 0.10, 0.05, segs=6, tile=0.7)
-            rl = float(rng.uniform(1.15, 1.85))
-            ml = str(rng.choice(["leaf_a", "leaf_b", "leaf_dark"]))
-            TR.ellipsoid(ml, (rl * 1.15, rl * 0.78, rl * 1.15), (bx, by + 0.25, bz), segs=9, rings=6)
+            rl = float(rng.uniform(1.10, 1.75))
+            ml = "leaf_a" if rng.random() < 0.5 else "leaf_b"
+            _leaf_ball(TR, ml, (bx, by + 0.28, bz), (rl * 1.18, rl * 0.80, rl * 1.18), rng, 0.60, tile=0.26)
+        rl = float(rng.uniform(1.05, 1.55))
+        _leaf_ball(TR, str(rng.choice(["leaf_a", "leaf_b"])), (tx_, ht + float(rng.uniform(0.35, 0.7)), wz), (rl * 1.1, rl * 0.82, rl * 1.1), rng, 0.60, tile=0.26)
+
+    # 5b) Doi nui xa mo an vao man dem, tao chieu sau duong chân troi
+    HL = B.new_group("Hills")
+    hill_specs = [(-150.0, -90.0, 120.0, 26.0, 70.0), (165.0, -140.0, 130.0, 30.0, 80.0), (-190.0, -230.0, 150.0, 34.0, 85.0),
+                  (200.0, -270.0, 140.0, 28.0, 75.0), (-120.0, -390.0, 160.0, 36.0, 90.0), (95.0, -470.0, 170.0, 40.0, 95.0),
+                  (-60.0, -520.0, 150.0, 44.0, 90.0), (185.0, -420.0, 130.0, 26.0, 80.0), (-240.0, -120.0, 110.0, 22.0, 70.0),
+                  (60.0, -600.0, 190.0, 52.0, 100.0)]
+    for hx_, hz_, rx_, ry_, rz_ in hill_specs:
+        HL.ellipsoid("hill_dark", (rx_, ry_, rz_), (hx_, -ry_ * 0.25, hz_), segs=14, rings=7)
 
     # 6) Cot dien be tong, xa su & day dien vong tu nhien
     PL = B.new_group("Poles")

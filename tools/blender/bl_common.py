@@ -58,7 +58,7 @@ def _img(path):
 
 
 def mat(name, color=(0.8, 0.8, 0.8), rough=0.85, metal=0.0, emit=None, emit_strength=1.0,
-        tex=None, alpha=1.0, spec=0.3):
+        tex=None, alpha=1.0, spec=0.3, nrm=None, nrm_strength=1.0, emit_tex=False, tex_alpha=False):
     key = name
     if key in _mats:
         return _mats[key]
@@ -79,11 +79,40 @@ def mat(name, color=(0.8, 0.8, 0.8), rough=0.85, metal=0.0, emit=None, emit_stre
             bsdf.inputs["Emission Strength"].default_value = emit_strength
         except Exception:
             pass
+    tn = None
     if tex is not None:
         tn = nt.nodes.new("ShaderNodeTexImage")
         tn.image = _img(tex if os.path.isabs(tex) else os.path.join(TEX, tex))
         tn.location = (-320, 200)
         nt.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+        if emit is not None and emit_tex:
+            try:
+                nt.links.new(tn.outputs["Color"], bsdf.inputs["Emission Color"])
+            except Exception:
+                pass
+        if tex_alpha:
+            try:
+                nt.links.new(tn.outputs["Alpha"], bsdf.inputs["Alpha"])
+                if hasattr(m, "blend_method"):
+                    m.blend_method = 'BLEND'
+                if hasattr(m, "surface_render_method"):
+                    m.surface_render_method = 'BLENDED'
+            except Exception:
+                pass
+    if nrm is not None:
+        ni = _img(nrm if os.path.isabs(nrm) else os.path.join(TEX, nrm))
+        try:
+            ni.colorspace_settings.name = 'Non-Color'
+        except Exception:
+            pass
+        nn = nt.nodes.new("ShaderNodeTexImage")
+        nn.image = ni
+        nn.location = (-520, -220)
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.location = (-240, -220)
+        nm.inputs["Strength"].default_value = nrm_strength
+        nt.links.new(nn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     if alpha < 1.0:
         try:
             bsdf.inputs["Alpha"].default_value = alpha

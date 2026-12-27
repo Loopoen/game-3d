@@ -704,6 +704,65 @@ def heartbeat(dur=1.0):
 def ui_tick():
     return click(0.05, 980.0)
 
+def scare_sting(dur=2.8):
+    """Tieng hu doa: dan thet rit len + thot giat minh + dap tram (dung cho man hù ong gia)."""
+    t, n = tvec(dur)
+    rng = np.random.default_rng(211)
+    y = np.zeros(n)
+    # sub drop 64 -> 34 Hz, tat nhanh
+    f_sub = 34.0 + 30.0 * np.exp(-t * 5.0)
+    ph_sub = 2 * np.pi * np.cumsum(f_sub) / SR
+    y += 1.25 * np.sin(ph_sub) * np.exp(-t * 3.0)
+    # cum day dan thet lech nhau, vibrato nhanh, cao dan len
+    vib = 1.0 + 0.012 * np.sin(2 * np.pi * 8.5 * t) + 0.018 * t
+    for f0, g, d in [(1244.5, 0.55, 1.25), (1318.5, 0.50, 1.45), (1864.7, 0.42, 1.05), (1975.5, 0.36, 1.6),
+                     (2794.0, 0.20, 2.1), (932.3, 0.45, 0.85)]:
+        f_det = f0 * (1.0 + 0.006 * rng.normal())
+        ph = 2 * np.pi * np.cumsum(f_det * vib) / SR
+        saw = np.zeros(n)
+        for k in range(1, 9):
+            saw += np.sin(k * ph + rng.uniform(0, 6.28)) / k
+        env = np.clip(t / 0.012, 0, 1) * np.exp(-np.maximum(t - 0.02, 0.0) * d * 0.95)
+        y += g * 0.35 * saw * env
+    # tieng rít / xé gio cao
+    sh = pn(n, 1600, 5200, 212, slope=0.4) * (0.55 + 0.45 * np.sin(2 * np.pi * 11.0 * t))
+    y += 0.55 * sh * np.clip(t / 0.008, 0, 1) * np.exp(-np.maximum(t - 0.05, 0.0) * 2.6)
+    # tieng thot / gap gap kinh hoang (formant noise)
+    gas = pn(n, 520, 1500, 213, slope=0.5)
+    genv = np.exp(-((t - 0.10) / 0.09) ** 2) * 0.9 + np.exp(-((t - 0.42) / 0.16) ** 2) * 0.6
+    y += 0.6 * gas * genv
+    # dap tram uyt
+    y += 0.9 * pn(n, 25, 110, 214, slope=1.0) * np.exp(-t * 9.0)
+    W = np.fft.rfft(y)
+    fr = np.fft.rfftfreq(n, 1.0 / SR)
+    y = np.fft.irfft(W / (1.0 + (fr / 6500.0) ** 4), n)
+    return np.tanh(y * 0.95)
+
+def breath(dur=3.6):
+    """Nhip tho kho khe, rat nhe cua nguoi gia (loop): hit vao - tha ra, 2 nhip / vong."""
+    t, n = tvec(dur)
+    y = np.zeros(n)
+    for s0 in (0.0, 1.8):
+        tt = t - s0
+        inh = np.exp(-((tt - 0.42) / 0.30) ** 2) * (tt > 0.0)
+        exh = np.exp(-((tt - 1.15) / 0.42) ** 2) * (tt > 0.5)
+        rasp_i = 0.6 + 0.4 * np.sin(2 * np.pi * 31.0 * tt)
+        rasp_e = 0.6 + 0.4 * np.sin(2 * np.pi * 24.0 * tt + 1.0)
+        y += pn(n, 700, 2200, 221 + int(s0 * 10), slope=0.7) * inh * rasp_i * 0.75
+        y += pn(n, 380, 1200, 222 + int(s0 * 10), slope=0.8) * exh * rasp_e * 0.6
+        y += 0.25 * pn(n, 120, 420, 223, slope=1.0) * (inh + exh) * (0.6 + 0.4 * np.sin(2 * np.pi * 17.0 * tt))
+    y *= np.clip(t / 0.05, 0, 1) * np.clip((dur - t) / 0.08, 0, 1)
+    return y
+
+def gasp(dur=0.9):
+    """Tieng hit manh / thot hong khi giat minh."""
+    t, n = tvec(dur)
+    env = np.exp(-((t - 0.16) / 0.11) ** 2) + 0.5 * np.exp(-((t - 0.5) / 0.16) ** 2)
+    y = pn(n, 600, 2600, 231, slope=0.6) * env * (0.6 + 0.4 * np.sin(2 * np.pi * 29.0 * t))
+    y += 0.35 * pn(n, 150, 520, 232, slope=1.0) * env
+    return y
+
+
 
 TARGETS = {
     "rain": ("rain.wav", lambda: rain(12.0, seed=1, indoor=False, with_rumble=False), 0.62),
@@ -736,6 +795,9 @@ TARGETS = {
     "ink_whoosh": ("ink_whoosh.wav", lambda: ink_whoosh(0.7), 0.5),
     "heartbeat": ("heartbeat.wav", lambda: heartbeat(1.0), 0.7),
     "ui_tick": ("ui_tick.wav", lambda: ui_tick(), 0.5),
+    "scare_sting": ("scare_sting.wav", lambda: scare_sting(2.8), 0.95),
+    "breath": ("breath.wav", lambda: breath(3.6), 0.55),
+    "gasp": ("gasp.wav", lambda: gasp(0.9), 0.7),
 }
 
 

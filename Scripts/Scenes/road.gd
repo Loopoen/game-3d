@@ -11,6 +11,10 @@ const PART2_Y := 260.0
 const END_Y := 343.6
 const CRUISE := 4.5
 const SILENCE_SEC := 52.0
+const SCARE_Y := 131.0            # vi tri (doc duong) bat dau man hut - truoc cho ong gia dung ben duong
+const HEADLIGHT_BASE := 16.5
+const ENV_AMB := 0.40
+const MOON_E := 0.30
 
 var bike: Node3D
 var bike_driver: Node3D
@@ -65,6 +69,37 @@ var _insects_duck: bool = false
 var _head_tilt: float = 0.24
 var _finishing: bool = false
 
+# --- man hut (jump scare) tren duong
+var dash_light: OmniLight3D
+var _scare_active: bool = false
+var _scare_done: bool = false
+var _scare_phase: String = ""
+var _scare_t: float = 0.0
+var _scare_speed_target: float = 0.0
+var _scare_shake: float = 0.0
+var _scare_shake_hold: float = 0.0
+var _scare_shake_rate: float = 0.08
+var _scare_fov_target: float = 72.0
+var _scare_fov_base: float = 72.0
+var _scare_flash_on: bool = false
+var _scare_head_t0: float = 0.0
+var _scare_jump_t0: float = 0.0
+var _scare_jump_base_cam: Vector3 = Vector3.ZERO
+var _scare_jump_fwd: Vector3 = Vector3.FORWARD
+var _scare_jump_right: Vector3 = Vector3.RIGHT
+var _scare_jump_yaw: float = 0.0
+var _scare_white: float = 0.0
+var _scare_black: float = 0.0
+var _scare_overlay: ColorRect
+var _scare_flash_omni: OmniLight3D
+var _scare_body: Node3D
+var _pre_scare_started: bool = false
+var _world_env: Environment
+var _moon: DirectionalLight3D
+var _scare_dim: float = 0.0        # 1 = tat gan het anh sang troi (chi con chop sang tren mat ong gia)
+var _scare_dim_target: float = 0.0
+var _dev_ride_y: float = -1.0
+
 
 static func road_x(y: float) -> float:
 	return ROAD_A * sin(y / ROAD_K)
@@ -83,7 +118,11 @@ func _ready() -> void:
 	_setup_mist_and_fireflies()
 	_setup_bike()
 	_setup_old_man()
+	_setup_scare_fx()
 	_setup_house_estate()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ridey="):
+			_dev_ride_y = float(a.substr(8))
 	ride_y = mark_pos("RideStart").z * -1.0
 	speed = CRUISE
 	phase = "ride"
@@ -101,11 +140,13 @@ func _ready() -> void:
 
 
 func _setup_env() -> void:
-	make_environment(Color(0.008, 0.011, 0.026), Color(0.24, 0.30, 0.52), 0.31, true, Color(0.042, 0.056, 0.092), 0.0105)
+	var we := make_environment(Color(0.008, 0.011, 0.026), Color(0.26, 0.32, 0.55), ENV_AMB, true, Color(0.045, 0.060, 0.098), 0.0095)
+	_world_env = we.environment
 	var moon := DirectionalLight3D.new()
+	_moon = moon
 	moon.rotation_degrees = Vector3(-52.0, 35.0, 0.0)
 	moon.light_color = Color(0.52, 0.63, 0.96)
-	moon.light_energy = 0.22
+	moon.light_energy = MOON_E
 	moon.shadow_enabled = false
 	add_child(moon)
 
@@ -347,8 +388,8 @@ func _setup_house_estate() -> void:
 	# --- 2. Anh sang dem am ap cho duong mon, san va ca 4 phong trong nha go ---
 	add_omni(hp(1.2, 4.8, -2.1), Color(0.95, 0.82, 0.58), 0.85, 14.0, false, 1.2)    # den dau duong mon
 	add_omni(hp(24.8, 2.9, 0.0), Color(1.0, 0.76, 0.45), 0.58, 10.5, false, 1.3)     # den cong san
-	add_omni(hp(32.75, 3.35, 0.0), Color(1.0, 0.76, 0.44), 1.35, 12.5, true, 1.25)   # den hien
-	add_omni(hp(36.8, 4.25, 0.4), Color(1.0, 0.78, 0.48), 1.75, 12.0, true, 1.15)    # den gian phong khach
+	add_omni(hp(32.75, 3.35, 0.0), Color(1.0, 0.76, 0.44), 1.35, 12.5, false, 1.25)   # den hien
+	add_omni(hp(36.8, 4.25, 0.4), Color(1.0, 0.78, 0.48), 1.75, 12.0, false, 1.15)    # den gian phong khach
 	add_omni(hp(39.1, 2.65, 0.0), Color(1.0, 0.34, 0.12), 0.55, 3.6, false, 1.4)     # 2 ngon den tho do
 	add_omni(hp(37.2, 3.55, -4.65), Color(1.0, 0.74, 0.42), 0.88, 7.8, false, 1.25)  # den phong ngu
 	add_omni(hp(39.85, 1.95, -3.65), Color(1.0, 0.66, 0.32), 0.45, 3.4, false, 1.4)  # den ngu dau giuong
@@ -437,7 +478,7 @@ func _setup_bike() -> void:
 	headlight.position = hl_anchor.position if hl_anchor != null else Vector3(0, 0.93, -0.66)
 	headlight.rotation_degrees = Vector3(-5.5, 0.0, 0.0)
 	headlight.light_color = Color(1.0, 0.92, 0.76)
-	headlight.light_energy = 16.5
+	headlight.light_energy = HEADLIGHT_BASE
 	headlight.spot_range = 56.0
 	headlight.spot_angle = 31.0
 	headlight.spot_attenuation = 0.82
@@ -450,6 +491,7 @@ func _setup_bike() -> void:
 	dash_glow.light_color = Color(0.75, 0.95, 0.80)
 	dash_glow.light_energy = 0.22
 	dash_glow.omni_range = 0.95
+	dash_light = dash_glow
 	tail_light = OmniLight3D.new()
 	bike.add_child(tail_light)
 	tail_light.position = bp(0.0, -1.08, 0.72)
@@ -468,7 +510,14 @@ func _setup_old_man() -> void:
 	if old_head != null:
 		old_head.rotation.z = _head_tilt
 	# Anh trang lanh nhe phac vien bong ong gia mu dung bat dong ben duong
-	add_omni(old_man.position + Vector3(0.55, 2.15, 0.25), Color(0.52, 0.66, 0.96), 0.22, 4.2, false, 1.3)
+	var rim := OmniLight3D.new()
+	rim.light_color = Color(0.52, 0.66, 0.96)
+	rim.light_energy = 0.30
+	rim.omni_range = 4.2
+	rim.omni_attenuation = 1.3
+	rim.position = Vector3(0.55, 2.15, 0.25)
+	rim.shadow_enabled = false
+	old_man.add_child(rim)
 
 
 func _setup_player() -> void:
@@ -479,22 +528,32 @@ func _setup_player() -> void:
 	p.yaw_limit = PI
 	p.set_mode("look")
 	p.set_view(0.0, deg_to_rad(-4.0))
+	_scare_fov_base = p.camera.fov
+	_scare_fov_target = _scare_fov_base
 
 
 func _start_sequence() -> void:
 	_ride_stage = "part1"
 	_part2_done = false
-	await Game.fade_in(1.6)
-	if not is_inside_tree() or _finishing:
-		return
-	await Game.title_card("00:15", "TRÊN ĐƯỜNG VỀ QUÊ", 2.6, false)
-	if not is_inside_tree() or _finishing or phase != "ride":
-		return
-	await Game.wait(0.8)
-	if phase == "ride" and is_inside_tree():
-		await Game.talk(D.ride_driver_part1())
-	if not is_inside_tree() or _finishing or phase != "ride":
-		return
+	if _dev_ride_y >= 0.0:
+		# thu nghiem: nhay thang toi vi tri tren duong, bo qua doan mo dau
+		ride_y = _dev_ride_y
+		speed = CRUISE
+		_place_bike(ride_y)
+		_update_player_on_bike()
+		Game.ui.set_fade(0.0)
+	else:
+		await Game.fade_in(1.6)
+		if not is_inside_tree() or _finishing:
+			return
+		await Game.title_card("00:15", "TRÊN ĐƯỜNG VỀ QUÊ", 2.6, false)
+		if not is_inside_tree() or _finishing or phase != "ride":
+			return
+		await Game.wait(0.8)
+		if phase == "ride" and is_inside_tree():
+			await Game.talk(D.ride_driver_part1())
+		if not is_inside_tree() or _finishing or phase != "ride":
+			return
 	_ride_stage = "silence"
 	var dist_to_p2: float = maxf(PART2_Y - ride_y, 90.0)
 	_silence_speed = clampf(dist_to_p2 / SILENCE_SEC, 3.0, 5.2)
@@ -535,8 +594,9 @@ func _update_player_on_bike() -> void:
 	var p: Player = Game.player
 	if p == null or bike_seat == null:
 		return
-	var seat_world: Vector3 = bike.to_global(bike_seat.position)
-	p.global_position = seat_world + Vector3(0.0, -1.58, 0.0)
+	# camera dat lech sau - cao - trai hon ghe sau de thay ro duong va tai xe khong che giua man hinh
+	var cam_world: Vector3 = bike.to_global(Vector3(-0.38, 1.88, 1.36))
+	p.global_position = cam_world + Vector3(0.0, -1.58, 0.0)
 	p.base_rotation_y = bike.rotation.y
 	if p.mode == "look" or p.mode == "dialogue" or p.mode == "locked":
 		p.rotation.y = p.base_rotation_y + p.view_yaw
@@ -544,6 +604,8 @@ func _update_player_on_bike() -> void:
 
 func _update_old_man(delta: float) -> void:
 	if old_head == null or old_man == null or bike == null:
+		return
+	if _scare_active:
 		return
 	var dist: float = old_man.global_position.distance_to(bike.global_position)
 	if dist > 95.0:
@@ -569,7 +631,11 @@ func _process(delta: float) -> void:
 					else:
 						target_speed = CRUISE
 				"silence":
-					target_speed = _silence_speed
+					if _scare_active:
+						speed = move_toward(speed, _scare_speed_target, 3.4 * delta)
+						target_speed = speed
+					else:
+						target_speed = _silence_speed
 				"part2":
 					if remain < 22.0:
 						target_speed = clampf((remain - 6.0) * 0.18, 0.0, 2.5)
@@ -588,6 +654,17 @@ func _process(delta: float) -> void:
 			_update_player_on_bike()
 			_update_old_man(delta)
 			_update_insects(delta)
+			if _ride_stage == "silence" and not _scare_done and not _scare_active:
+				if not _pre_scare_started and ride_y >= SCARE_Y - 20.0:
+					_pre_scare_started = true
+					Audio.loop("heartbeat", -24.0, 1.5)
+					Audio.set_loop_volume("heartbeat", -9.0, 16.0)
+					Audio.set_loop_volume("crickets", -22.0, 5.0)
+					Audio.set_loop_volume("wind", -25.0, 8.0)
+				if ride_y >= SCARE_Y:
+					_trigger_scare()
+			if _scare_active:
+				_update_scare(delta)
 			if _part2_done and ride_y >= END_Y:
 				ride_y = END_Y
 				speed = 0.0
@@ -609,6 +686,286 @@ func _process(delta: float) -> void:
 			_update_old_man(delta)
 			_update_walk_home(delta)
 	_update_stars_and_mist()
+
+
+# ================================================================ MAN HUT ONG GIA GIUA DUONG
+func _setup_scare_fx() -> void:
+	_scare_body = old_man.get_node_or_null("Body") as Node3D
+	var layer := CanvasLayer.new()
+	layer.name = "ScareOverlayLayer"
+	layer.layer = 100
+	add_child(layer)
+	_scare_overlay = ColorRect.new()
+	_scare_overlay.color = Color(1, 1, 1, 0)
+	_scare_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scare_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scare_overlay.visible = false
+	layer.add_child(_scare_overlay)
+	_scare_flash_omni = OmniLight3D.new()
+	_scare_flash_omni.light_color = Color(1.0, 0.94, 0.88)
+	_scare_flash_omni.light_energy = 0.0
+	_scare_flash_omni.omni_range = 2.6
+	_scare_flash_omni.omni_attenuation = 0.9
+	_scare_flash_omni.shadow_enabled = false
+	_scare_flash_omni.visible = false
+	add_child(_scare_flash_omni)
+
+
+func _set_headlights(a: float, b: float, c: float) -> void:
+	if headlight != null:
+		headlight.light_energy = HEADLIGHT_BASE * a
+		headlight.visible = a > 0.001
+	if dash_light != null:
+		dash_light.light_energy = 0.22 * b
+		dash_light.visible = b > 0.001
+	if tail_light != null:
+		tail_light.light_energy = 0.28 * c
+		tail_light.visible = c > 0.001
+
+
+func _place_old_dynamic(d: float, lateral: float, yaw: float) -> void:
+	if old_man == null:
+		return
+	old_man.position = Vector3(road_x(d) + lateral, 0.0, -d)
+	old_man.rotation = Vector3(0.0, yaw, 0.0)
+
+
+func _restore_old_man_roadside() -> void:
+	if old_man == null:
+		return
+	old_man.position = mark_pos("OldMan")
+	old_man.rotation = Vector3(0.0, PI * 0.5, 0.0)
+	if _scare_body != null:
+		_scare_body.rotation = Vector3.ZERO
+	if old_head != null:
+		old_head.rotation = Vector3(0.0, 0.0, _head_tilt)
+
+
+func _trigger_scare() -> void:
+	if _scare_active or _scare_done or old_man == null:
+		return
+	_scare_active = true
+	_scare_done = true
+	_scare_white = 0.0
+	_scare_black = 0.0
+	_scare_shake = 0.0
+	_scare_sequence()
+
+
+func _scare_sequence() -> void:
+	var p: Player = Game.player
+	if p == null:
+		_scare_active = false
+		return
+	# --- 1) Ong gia dung giua duong, quay lung lai, duoi anh den pha
+	_scare_phase = "figure"
+	_scare_t = 0.0
+	_scare_speed_target = 1.6
+	_scare_fov_target = _scare_fov_base - 7.0
+	p.set_mode("locked")
+	Audio.set_loop_volume("crickets", -60.0, 0.06)
+	Audio.set_loop_volume("wind", -34.0, 0.32)
+	Audio.set_loop_volume("engine", -17.0, 0.25)
+	Audio.loop("heartbeat", -4.0, 0.2)
+	Audio.set_loop_volume("heartbeat", -2.0, 1.0)
+	var d_fig: float = maxf(ride_y + 15.0, OLD_MAN_Y - 36.0)
+	_place_old_dynamic(d_fig, 0.0, 0.0)       # huong -Z: lung quay ve phia xe
+	if old_head != null:
+		old_head.rotation = Vector3(0.14, 0.0, 0.04)
+	if _scare_body != null:
+		_scare_body.rotation = Vector3.ZERO
+	# keo goc nhin ve thang truoc
+	var y0: float = p.view_yaw
+	var pt0: float = p.view_pitch
+	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(a: float) -> void:
+		if _scare_active:
+			p.set_view(lerp_angle(y0, 0.0, a), lerpf(pt0, deg_to_rad(-1.5), a))
+	, 0.0, 1.0, 0.5)
+	await get_tree().create_timer(1.75).timeout
+	if not is_inside_tree() or not _scare_active:
+		return
+	# --- 2) Dau ngoac 180 do nhin nguoc lai, giat cuc tung don, xe cham dan
+	_scare_phase = "head"
+	_scare_head_t0 = _scare_t
+	_scare_speed_target = 0.4
+	_scare_fov_target = _scare_fov_base - 19.0
+	Audio.play("cough", -9.0, 0.78)
+	Audio.loop("breath", -16.0, 0.5)
+	Audio.set_loop_volume("breath", -8.0, 1.2)
+	await get_tree().create_timer(1.6).timeout
+	if not is_inside_tree() or not _scare_active:
+		return
+	# --- 3) Mat dien dot ngot: den pha tat phut, tieng tho tat ngang, toi om
+	_scare_phase = "blackout"
+	_scare_t = 0.0
+	_scare_speed_target = 0.0
+	Audio.stop_loop("breath", 0.12)
+	_set_headlights(0.0, 0.0, 0.0)
+	_scare_dim_target = 1.0
+	Game.ui.hud.show_hint(0.05)
+	Audio.play("click", -6.0, 0.6)
+	Audio.set_loop_volume("engine", -60.0, 0.1)
+	Audio.set_loop_volume("heartbeat", -1.0, 0.25)
+	await get_tree().create_timer(0.2).timeout
+	if not is_inside_tree():
+		return
+	_scare_black = 1.0
+	await get_tree().create_timer(0.68).timeout
+	if not is_inside_tree() or not _scare_active:
+		return
+	# --- 4) GIAT MINH: mat doi dien ngay sat mat camera, chop sang, rung man hinh
+	_scare_phase = "jump"
+	_scare_t = 0.0
+	_scare_jump_t0 = 0.0
+	_scare_black = 0.0
+	_scare_white = 0.38
+	_scare_flash_on = true
+	_scare_dim_target = 1.0
+	_scare_fov_target = _scare_fov_base + 17.0
+	_scare_shake = 0.085
+	_scare_shake_hold = 0.034
+	_scare_shake_rate = 0.05
+	Audio.play("scare_sting", 0.0, 1.0)
+	Audio.play("gasp", -1.0, 0.88)
+	Audio.set_loop_volume("heartbeat", 2.0, 0.1)
+	_update_player_on_bike()
+	var cam: Camera3D = p.camera
+	var cb: Basis = cam.global_transform.basis
+	_scare_jump_base_cam = cam.global_transform.origin
+	_scare_jump_fwd = Vector3(-cb.z.x, 0.0, -cb.z.z).normalized()
+	_scare_jump_right = Vector3(cb.x.x, 0.0, cb.x.z).normalized()
+	_scare_jump_yaw = p.rotation.y + PI
+	p.set_view(0.0, deg_to_rad(5.0))
+	if _scare_body != null:
+		_scare_body.rotation = Vector3.ZERO
+	if _scare_flash_omni != null:
+		_scare_flash_omni.visible = true
+	await get_tree().create_timer(0.5).timeout
+	if is_inside_tree():
+		Audio.play("gasp", -5.0, 1.14)
+	await get_tree().create_timer(0.62).timeout
+	if not is_inside_tree():
+		return
+	# --- 5) Bien mat: chop tat, man den, den pha chop tat bat lai, may no lai
+	_scare_flash_on = false
+	if _scare_flash_omni != null:
+		_scare_flash_omni.visible = false
+	_scare_white = 0.0
+	_scare_black = 1.0
+	_scare_shake_hold = 0.0
+	_scare_shake_rate = 0.14
+	_scare_fov_target = _scare_fov_base
+	Audio.stop_loop("heartbeat", 0.3)
+	_restore_old_man_roadside()
+	_scare_phase = "after"
+	_scare_t = 0.0
+	_scare_dim_target = 0.0
+	await get_tree().create_timer(0.55).timeout
+	if not is_inside_tree():
+		return
+	Audio.play("engine_start", -3.0)
+	for i in 5:
+		_set_headlights(0.5 if i % 2 == 0 else 0.05, 0.25, 0.25)
+		await get_tree().create_timer(0.06 + 0.035 * i).timeout
+	_set_headlights(1.0, 1.0, 1.0)
+	Audio.set_loop_volume("engine", -12.5, 0.3)
+	Audio.set_loop_volume("crickets", -11.0, 1.2)
+	Audio.set_loop_volume("wind", -18.0, 1.0)
+	var tw2 := create_tween()
+	tw2.tween_method(func(a: float) -> void:
+		_scare_black = a
+	, 1.0, 0.0, 0.95)
+	await get_tree().create_timer(1.0).timeout
+	if not is_inside_tree() or phase != "ride":
+		return
+	_scare_phase = ""
+	_scare_active = false
+	_scare_speed_target = _silence_speed
+	_scare_shake = 0.0
+	_scare_dim = 0.0
+	if _world_env != null:
+		_world_env.ambient_light_energy = ENV_AMB
+	if _moon != null:
+		_moon.light_energy = MOON_E
+	if _scare_overlay != null:
+		_scare_overlay.visible = false
+	if p.camera != null:
+		p.camera.h_offset = 0.0
+		p.camera.v_offset = 0.0
+		p.camera.rotation.z = 0.0
+		p.camera.fov = _scare_fov_base
+	p.set_mode("look")
+	p.set_view(0.0, deg_to_rad(-4.0))
+	if not _finishing:
+		await Game.wait(0.5)
+		if is_inside_tree() and _ride_stage == "silence" and phase == "ride" and not _finishing:
+			await Game.talk([D.think("Cái bóng vừa rồi... Chắc tại mình mệt quá nên hoa mắt.")])
+
+
+func _update_scare(delta: float) -> void:
+	_scare_t += delta
+	var p: Player = Game.player
+	if p == null:
+		return
+	match _scare_phase:
+		"head":
+			if old_head != null:
+				var u: float = clampf((_scare_t - _scare_head_t0) / 1.4, 0.0, 1.0)
+				var steps: float = 5.0
+				var s: float = floor(u * steps + 0.10 * sin(u * 31.0))
+				var f: float = clampf(s / steps + 0.035 * sin(_t * 46.0), 0.0, 1.0)
+				var e: float = f * f * (3.0 - 2.0 * f)
+				old_head.rotation.y = 3.40 * e
+				old_head.rotation.z = lerpf(0.04, 0.58, e) + 0.06 * sin(_t * 37.0) * e
+				old_head.rotation.x = lerpf(0.14, -0.20, e) + 0.03 * sin(_t * 29.0) * e
+		"jump":
+			if old_man != null and old_head != null:
+				var j: float = _scare_t - _scare_jump_t0
+				var lean: float = clampf(j / 1.05, 0.0, 1.0)
+				var dist: float = lerpf(0.58, 0.40, lean * lean)
+				var jx: float = -0.020 + 0.022 * sin(_t * 47.0) * (0.35 + 0.65 * lean)
+				var jy: float = 0.035 + 0.016 * sin(_t * 61.0 + 1.0) * (0.35 + 0.65 * lean)
+				old_man.position = _scare_jump_base_cam + _scare_jump_fwd * dist - Vector3(0.0, 1.575, 0.0) + _scare_jump_right * jx + Vector3(0.0, jy, 0.0)
+				old_man.rotation = Vector3(0.0, _scare_jump_yaw, 0.0)
+				if _scare_body != null:
+					_scare_body.rotation = Vector3(0.06 + 0.16 * lean, 0.0, -0.10 + 0.03 * sin(_t * 31.0))
+				old_head.rotation = Vector3(-0.09 - 0.07 * sin(_t * 53.0) * lean, 0.12 * sin(_t * 39.0) * lean,
+						0.26 + 0.13 * sin(_t * 43.0 + 0.5) + 0.08 * lean)
+				if _scare_flash_omni != null and _scare_flash_on:
+					_scare_flash_omni.global_position = _scare_jump_base_cam + _scare_jump_fwd * 0.05 + _scare_jump_right * 0.24 + Vector3(0.0, -0.06, 0.0)
+					_scare_flash_omni.light_energy = 1.55 + 0.3 * sin(_t * 57.0) + 0.18 * sin(_t * 83.0)
+				var wf: float = maxf(1.0 - lean, 0.0)
+				_scare_white = 0.38 * wf * wf * wf * wf * wf * wf * wf * wf
+	_scare_dim = move_toward(_scare_dim, _scare_dim_target, delta * (4.5 if _scare_dim_target > _scare_dim else 1.6))
+	if _world_env != null:
+		_world_env.ambient_light_energy = lerpf(ENV_AMB, 0.07, _scare_dim)
+	if _moon != null:
+		_moon.light_energy = lerpf(MOON_E, 0.05, _scare_dim)
+	# rung camera + fov
+	if p.camera != null:
+		_scare_shake = move_toward(_scare_shake, _scare_shake_hold, _scare_shake_rate * delta)
+		if _scare_shake > 0.0006:
+			p.camera.h_offset = _scare_shake * (sin(_t * 71.0) + 0.6 * sin(_t * 113.0 + 1.3))
+			p.camera.v_offset = _scare_shake * (sin(_t * 83.0 + 0.7) + 0.6 * sin(_t * 127.0))
+			p.camera.rotation.z = _scare_shake * 0.45 * sin(_t * 59.0 + 2.1)
+		else:
+			p.camera.h_offset = 0.0
+			p.camera.v_offset = 0.0
+			p.camera.rotation.z = 0.0
+		p.camera.fov = lerpf(p.camera.fov, _scare_fov_target, clampf(delta * 16.0, 0.0, 1.0))
+	# lop phu trang (chop sang) / den (mat dien)
+	if _scare_overlay != null:
+		var wa: float = clampf(_scare_white, 0.0, 1.0)
+		var ba: float = clampf(_scare_black, 0.0, 1.0)
+		if wa >= ba and wa > 0.004:
+			_scare_overlay.color = Color(1.0, 0.97, 0.92, wa)
+			_scare_overlay.visible = true
+		elif ba > 0.004:
+			_scare_overlay.color = Color(0.0, 0.0, 0.0, ba)
+			_scare_overlay.visible = true
+		else:
+			_scare_overlay.visible = false
 
 
 func _update_walk_home(delta: float) -> void:

@@ -79,7 +79,7 @@ func _process(delta: float) -> void:
 			_press_action("advance")
 	if _dev_t < _dev_wait:
 		if int(_dev_t * 1.0) != int((_dev_t - delta) * 1.0):
-			_dev_trace("wait t=%.1f paused=%s busy=%s" % [_dev_t, str(get_tree().paused), str(Game.busy)])
+			_dev_trace("wait t=%.1f paused=%s busy=%s fps=%d" % [_dev_t, str(get_tree().paused), str(Game.busy), int(Engine.get_frames_per_second())])
 		return
 	if not _dev_actions.is_empty():
 		_dev_action_t += delta
