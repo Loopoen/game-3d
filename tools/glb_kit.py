@@ -157,7 +157,7 @@ class MeshGroup:
             ((0, 0, -1), [(hx, -hy, -hz), (-hx, -hy, -hz), (-hx, hy, -hz), (hx, hy, -hz)], sx, sy),
             ((1, 0, 0), [(hx, -hy, hz), (hx, -hy, -hz), (hx, hy, -hz), (hx, hy, hz)], sz, sy),
             ((-1, 0, 0), [(-hx, -hy, -hz), (-hx, -hy, hz), (-hx, hy, hz), (-hx, hy, -hz)], sz, sy),
-            ((0, 1, 0), [(-hx, hy, hz), (hx, hy, -hz), (-hx, hy, -hz), (-hx, hy, hz)], sx, sz),
+            ((0, 1, 0), [(-hx, hy, hz), (hx, hy, hz), (hx, hy, -hz), (-hx, hy, -hz)], sx, sz),
             ((0, -1, 0), [(-hx, -hy, -hz), (hx, -hy, -hz), (hx, -hy, hz), (-hx, -hy, hz)], sx, sz),
         ]
         t = max(tile, 1e-4)
@@ -224,7 +224,7 @@ class MeshGroup:
         R = basis_from_y_axis(d)
         self.cyl(mat, r1, r1 if r2 is None else r2, L, 0.5 * (a + b), segs=segs, tile=tile, caps=caps, R_override=R)
 
-    def ellipsoid(self, mat, radii, pos, rot=(0.0, 0.0, 0.0), segs=16, rings=10, tile=1.0):
+    def ellipsoid(self, mat, radii, pos, rot=(0.0, 0.0, 0.0), segs=16, rings=10, tile=1.0, v_max=1.0):
         """Khoi cau / elip tron muot."""
         rx_s, ry_s, rz_s = radii
         R = rot_matrix(*rot)
@@ -234,7 +234,7 @@ class MeshGroup:
         inv_r2 = np.array([1.0 / max(rx_s * rx_s, 1e-8), 1.0 / max(ry_s * ry_s, 1e-8), 1.0 / max(rz_s * rz_s, 1e-8)])
         for j in range(rings + 1):
             v = j / rings
-            phi = math.pi * v  # 0 (dinh +Y) -> pi (day -Y)
+            phi = math.pi * v * v_max  # 0 (dinh +Y) -> pi*v_max (v_max<1 = nua cau ho day)
             sp, cp = math.sin(phi), math.cos(phi)
             for i in range(segs + 1):
                 u = i / segs

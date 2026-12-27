@@ -139,13 +139,13 @@ func show_message(sender: String, time_text: String, lines: Array) -> void:
 	set_process_input(false)
 
 
-func show_incoming(caller: String) -> void:
+func show_incoming(caller: String, time_text: String = "23:40", right_text: String = "Pin 77%") -> void:
 	_mode = "incoming"
 	_active = true
 	visible = true
 	set_process_input(true)
 	_clear()
-	_status("23:40", "Pin 77%")
+	_status(time_text, right_text)
 	_spacer(70)
 	screen.add_child(UiKit.label("CUỘC GỌI ĐẾN", "Lato-Bold.ttf", 13, UiKit.COL_FAINT, HORIZONTAL_ALIGNMENT_CENTER))
 	screen.add_child(UiKit.label(caller, "Rasa-SemiBold.ttf", 52, UiKit.SPEAKER_COLORS.get(caller, UiKit.COL_GOLD), HORIZONTAL_ALIGNMENT_CENTER))

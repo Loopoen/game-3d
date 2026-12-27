@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
 """Tao model 3D glTF 2.0 Binary (Assets/Models/house_3gian.glb) bang pure Python (glb_kit):
-Khuon vien nha go 3 gian kha gia + nha ngang bep go & nha ve sinh noi lien:
+Khuon vien nha go 3 gian 2 buong ngu rieng biet + nha ngang bep go & nha ve sinh khep kin,
+thong nhat chat lieu va chi tiet voi Canh 1 (Room) va Canh 2 (Road), kin khit 100% moi goc:
 1. Duong mon dat dap cao di giua hai canh ruong lua ban dem
-2. Cong gach mai ngoi, tuong rao gach, san gach do Bat Trang, hang cau truoc san, be nuoc mua
+2. Cong gach mai ngoi, tuong rao gach, san gach do Bat Trang bao quanh, hang cau truoc san, be nuoc mua
 3. Bac tam cap da xanh, hien nha cot go lim, lan can con tien go
-4. Nha Chinh 3 Gian Bang Go + Nha Ngang Bep & WC Bang Go (tat ca di lai kham pha duoc):
-   - GIAN PHONG KHACH & GIAN THO (Z = -2.4 .. +5.4, X = 33.62 .. 40.36):
-     Ban tho gia tien son son thep vang, hoanh phi cau doi, bo truong ky salon go gu, am chen tra,
-     tu che / tu trung bay go kham, dong ho qua lac go, tranh go tu quy.
-   - PHONG NGU BANG GO (Gian trai Z = -6.9 .. -2.4, X = 33.62 .. 40.36):
-     Vach ngan go rieng biet co khung cua & canh cua go xoay ban le (DoorBedroom),
-     giuong go cham lon (nem, chan gap, 2 goi, khung coc man go), tu dau giuong + den ngu am,
-     tu quan ao go 2 canh, ban go & guong soi.
-   - GIAN BEP BANG GO (Nha ngang noi lien phia phai Z = +5.4 .. +11.6, X = 33.62 .. 41.20):
-     Thong truc tiep tu Phong Khach qua khung vom go rong (X = 35.2 .. 37.2, Z = +5.4),
-     co ban an tron go 4 ghe, chan bat go song con tien xep bat dia su, be bep go mat gach + bep nau
-     (noi gang, am nuoc, thot go, lo gia vi, than hong am), chum nuoc gom, cua so song go.
-   - NHA VE SINH BANG GO (Khep kin cuoi gian bep Z = +9.1 .. +11.6, X = 38.1 .. 41.20):
-     Vach go kin, cua go xoay ban le (DoorWC), san gach chong tron, bon cau su, bon rua mat + ke go
-     + guong soi khung go, voi nuoc + be nuoc nho & gao muc, thanh treo khan, den tran nho.
+4. Nha Chinh + Nha Ngang Bep & WC (5 khong gian ben trong):
+   - GIAN PHONG KHACH & GIAN THO (Z = -2.40 .. +2.40, X = 33.62 .. 41.80 + sanh phai X = 33.62 .. 36.55):
+     Cua buc ban chinh 2 canh (DoorHouseL, DoorHouseR) + then cai cua go (DoorLatch), ban tho gia tien
+     son son thep vang, ban com cung 4 chan, hoanh phi cau doi, bo truong ky go gu & am chen tra,
+     tu che go kham 4 chan canh kinh, dong ho qua lac go, bo tranh go Tu Quy, lich thang 12 & anh gia dinh.
+   - GIAN PHONG NGU CUA BA ME (Buong trai Z = -6.90 .. -2.40, X = 33.62 .. 41.80, cua DoorParents):
+     Giuong go gu cham 4 coc man trai chieu coi (room_mat.png), chan gap (room_blanket.png) & 2 goi,
+     doi dep cu canh giuong, tu dau giuong co den ngu + phich nuoc do + khay thuoc & ly nuoc cua ba,
+     tu quan ao go lim 2 canh lon, ruong go cu khoa dong, ban nho dat dai radio cu & anh gia dinh.
+   - GIAN PHONG NGU CUA HANH (Buong phai sau Z = +2.40 .. +6.20, X = 36.55 .. 41.80, cua DoorHanh):
+     Cua so song go nhin ra vuon sau, giuong go don/vua trai chieu coi & chan goi gon gang, dep trong nha,
+     tu dau giuong & den ngu am, ban hoc cu co ke sach treo tuong (room_book_a/b.png), hop but, guong nho,
+     ghe go 4 chan, tu quan ao go 2 canh, moc treo ao, va ke go thap de hanh ly (node HanhLuggage an/hien).
+   - GIAN BEP & PHONG AN BANG GO (Nha ngang Z = +6.20 .. +12.30, X = 33.62 .. 41.80):
+     Thong tu sanh phai qua vom cua go rong (Z = +6.20, X = 34.15 .. 35.95), ban an tron 4 ghe go,
+     mam dong dat bat com trang, dia ca kho, to canh rau & doi dua tre (node MealFood) day duoi chiec
+     long ban may tre (node FoodCover co the mo ra), chan bat go song con tien, be bep gach do & lo cui.
+   - NHA VE SINH BANG GO KHEP KIN (Z = +9.80 .. +12.30, X = 38.75 .. 41.80, cua DoorWC):
+     San gach chong tron, bon cau su, bon rua mat co long lom & voi cong, guong khung go, be nuoc & gao do.
 """
 import math
 import os
@@ -39,59 +44,113 @@ def ensure_custom_textures():
 
     # 1) tex_dirt_path.png
     p_dirt = os.path.join(TEX_DIR, "tex_dirt_path.png")
-    n1 = fbm(h, w, 6, 6, 5, 401)
-    n2 = fbm(h, w, 24, 24, 3, 402)
-    gr = rng.normal(0, 0.03, (h, w)).astype(np.float32)
-    u = xx / w
-    base = 0.42 + 0.16 * (n1 - 0.5) + 0.08 * (n2 - 0.5) + gr
-    soil = np.dstack([base * 1.05, base * 0.80, base * 0.52])
-    rut = np.exp(-((u - 0.36) / 0.10) ** 2) + np.exp(-((u - 0.64) / 0.10) ** 2)
-    soil = soil * (1.0 - 0.12 * rut[..., None]) + np.array([0.48, 0.37, 0.24])[None, None, :] * (0.14 * rut[..., None])
-    edge = np.clip((np.abs(u - 0.5) - 0.34) / 0.16, 0.0, 1.0)
-    grass_mask = np.clip(edge * (0.65 + 0.7 * fbm(h, w, 10, 10, 4, 405)), 0.0, 1.0)
-    grass_col = np.array([0.16, 0.24, 0.10], dtype=np.float32)[None, None, :]
-    arr = soil * (1.0 - grass_mask[..., None]) + grass_col * grass_mask[..., None]
-    Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8)).save(p_dirt)
+    if not os.path.exists(p_dirt):
+        n1 = fbm(h, w, 6, 6, 5, 401)
+        n2 = fbm(h, w, 24, 24, 3, 402)
+        gr = rng.normal(0, 0.03, (h, w)).astype(np.float32)
+        u = xx / w
+        base = 0.42 + 0.16 * (n1 - 0.5) + 0.08 * (n2 - 0.5) + gr
+        soil = np.dstack([base * 1.05, base * 0.80, base * 0.52])
+        rut = np.exp(-((u - 0.36) / 0.10) ** 2) + np.exp(-((u - 0.64) / 0.10) ** 2)
+        soil = soil * (1.0 - 0.12 * rut[..., None]) + np.array([0.48, 0.37, 0.24])[None, None, :] * (0.14 * rut[..., None])
+        edge = np.clip((np.abs(u - 0.5) - 0.34) / 0.16, 0.0, 1.0)
+        grass_mask = np.clip(edge * (0.65 + 0.7 * fbm(h, w, 10, 10, 4, 405)), 0.0, 1.0)
+        grass_col = np.array([0.16, 0.24, 0.10], dtype=np.float32)[None, None, :]
+        arr = soil * (1.0 - grass_mask[..., None]) + grass_col * grass_mask[..., None]
+        Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8)).save(p_dirt)
 
     # 2) tex_dark_wood.png
     p_dwood = os.path.join(TEX_DIR, "tex_dark_wood.png")
-    g1 = fbm(h, w, 3, 72, 5, 501)
-    g2 = fbm(h, w, 32, 6, 3, 502)
-    ring = 0.5 + 0.5 * np.sin((xx / w * 14.0 + g1 * 4.5) * np.pi)
-    base_w = 0.24 + 0.11 * (g1 - 0.5) + 0.05 * (ring - 0.5) + 0.03 * (g2 - 0.5)
-    planks = 6
-    pw = w / planks
-    pi = np.floor(xx / pw).astype(int) % planks
-    pv = rng.uniform(-0.025, 0.025, planks).astype(np.float32)
-    arr_w = np.dstack([base_w * 1.18, base_w * 0.66, base_w * 0.38]) * (1.0 + pv[pi])[..., None]
-    arr_w[(xx % pw) < 2.5] *= 0.55
-    Image.fromarray((np.clip(arr_w, 0, 1) * 255 + 0.5).astype(np.uint8)).save(p_dwood)
+    if not os.path.exists(p_dwood):
+        g1 = fbm(h, w, 3, 72, 5, 501)
+        g2 = fbm(h, w, 32, 6, 3, 502)
+        ring = 0.5 + 0.5 * np.sin((xx / w * 14.0 + g1 * 4.5) * np.pi)
+        base_w = 0.24 + 0.11 * (g1 - 0.5) + 0.05 * (ring - 0.5) + 0.03 * (g2 - 0.5)
+        planks = 6
+        pw = w / planks
+        pi = np.floor(xx / pw).astype(int) % planks
+        pv = rng.uniform(-0.025, 0.025, planks).astype(np.float32)
+        arr_w = np.dstack([base_w * 1.18, base_w * 0.66, base_w * 0.38]) * (1.0 + pv[pi])[..., None]
+        arr_w[(xx % pw) < 2.5] *= 0.55
+        Image.fromarray((np.clip(arr_w, 0, 1) * 255 + 0.5).astype(np.uint8)).save(p_dwood)
 
     # 3) tex_courtyard_tile.png
     p_ctile = os.path.join(TEX_DIR, "tex_courtyard_tile.png")
-    cs = 64
-    ix, iy = np.floor(xx / cs).astype(int), np.floor(yy / cs).astype(int)
-    fx, fy = xx % cs, yy % cs
-    tv = rng.uniform(-0.06, 0.06, (8, 8)).astype(np.float32)
-    tone = 0.52 + tv[iy % 8, ix % 8] + 0.10 * (fbm(h, w, 10, 10, 4, 601) - 0.5)
-    arr_c = np.dstack([tone * 1.12, tone * 0.52, tone * 0.36])
-    arr_c[(fx < 3.0) | (fy < 3.0)] = np.array([0.24, 0.25, 0.19], dtype=np.float32)
-    moss = np.clip((fbm(h, w, 5, 5, 4, 605) - 0.58) * 5.0, 0.0, 1.0)
-    arr_c = arr_c * (1.0 - 0.42 * moss[..., None]) + np.array([0.20, 0.27, 0.15])[None, None, :] * (0.42 * moss[..., None])
-    Image.fromarray((np.clip(arr_c, 0, 1) * 255 + 0.5).astype(np.uint8)).save(p_ctile)
+    if not os.path.exists(p_ctile):
+        cs = 64
+        ix, iy = np.floor(xx / cs).astype(int), np.floor(yy / cs).astype(int)
+        fx, fy = xx % cs, yy % cs
+        tv = rng.uniform(-0.06, 0.06, (8, 8)).astype(np.float32)
+        tone = 0.52 + tv[iy % 8, ix % 8] + 0.10 * (fbm(h, w, 10, 10, 4, 601) - 0.5)
+        arr_c = np.dstack([tone * 1.12, tone * 0.52, tone * 0.36])
+        arr_c[(fx < 3.0) | (fy < 3.0)] = np.array([0.24, 0.25, 0.19], dtype=np.float32)
+        moss = np.clip((fbm(h, w, 5, 5, 4, 605) - 0.58) * 5.0, 0.0, 1.0)
+        arr_c = arr_c * (1.0 - 0.42 * moss[..., None]) + np.array([0.20, 0.27, 0.15])[None, None, :] * (0.42 * moss[..., None])
+        Image.fromarray((np.clip(arr_c, 0, 1) * 255 + 0.5).astype(np.uint8)).save(p_ctile)
 
     # 4) tex_hoanh_phi.png
     p_hp = os.path.join(TEX_DIR, "tex_hoanh_phi.png")
-    im = Image.new("RGB", (512, 192), (96, 16, 14))
-    dr = ImageDraw.Draw(im)
-    dr.rectangle([6, 6, 505, 185], outline=(212, 168, 62), width=8)
-    dr.rectangle([18, 18, 493, 173], outline=(180, 138, 44), width=3)
-    for cx_p in (136, 256, 376):
-        dr.ellipse([cx_p - 42, 54, cx_p + 42, 138], outline=(226, 182, 74), width=4)
-        dr.rectangle([cx_p - 22, 74, cx_p + 22, 118], outline=(235, 195, 88), width=4)
-        dr.line([cx_p, 62, cx_p, 130], fill=(235, 195, 88), width=4)
-        dr.line([cx_p - 28, 96, cx_p + 28, 96], fill=(235, 195, 88), width=4)
-    im.save(p_hp)
+    if not os.path.exists(p_hp):
+        im = Image.new("RGB", (512, 192), (96, 16, 14))
+        dr = ImageDraw.Draw(im)
+        dr.rectangle([6, 6, 505, 185], outline=(212, 168, 62), width=8)
+        dr.rectangle([18, 18, 493, 173], outline=(180, 138, 44), width=3)
+        for cx_p in (136, 256, 376):
+            dr.ellipse([cx_p - 42, 54, cx_p + 42, 138], outline=(226, 182, 74), width=4)
+            dr.rectangle([cx_p - 22, 74, cx_p + 22, 118], outline=(235, 195, 88), width=4)
+            dr.line([cx_p, 62, cx_p, 130], fill=(235, 195, 88), width=4)
+            dr.line([cx_p - 28, 96, cx_p + 28, 96], fill=(235, 195, 88), width=4)
+        im.save(p_hp)
+
+
+def _y_main_roof(x):
+    if x <= 37.30:
+        return 3.49 + (6.05 - 3.49) * (x - 31.20) / (37.30 - 31.20)
+    return 6.05 - (6.05 - 3.89) * (x - 37.30) / (42.45 - 37.30)
+
+
+def _y_kit_roof(x):
+    if x <= 37.55:
+        return 3.22 + (4.76 - 3.22) * (x - 31.35) / (37.55 - 31.35)
+    return 4.76 - (4.76 - 3.59) * (x - 37.55) / (42.40 - 37.55)
+
+
+def _gable_segment(E, mat, zc, thick, x0, yb0, yt0, x1, yb1, yt1, tile=1.6):
+    """Vach go tam giac / hinh thang 2 mat day du (-Z va +Z) khop khit duoi mai ngoi, khong ho goc."""
+    if x1 - x0 < 1e-4:
+        return
+    yt0 = max(yt0, yb0)
+    yt1 = max(yt1, yb1)
+    if (yt0 - yb0) < 1e-4 and (yt1 - yb1) < 1e-4:
+        return
+    hz = thick * 0.5
+    pr = E.prim(mat)
+    for sz, nz in ((hz, 1.0), (-hz, -1.0)):
+        z = zc + sz
+        p0 = E._to_local((x0, yb0, z))
+        p1 = E._to_local((x1, yb1, z))
+        p2 = E._to_local((x1, yt1, z))
+        p3 = E._to_local((x0, yt0, z))
+        uv0 = (x0 / tile, -yb0 / tile)
+        uv1 = (x1 / tile, -yb1 / tile)
+        uv2 = (x1 / tile, -yt1 / tile)
+        uv3 = (x0 / tile, -yt0 / tile)
+        nrm = (0.0, 0.0, nz)
+        if (yt0 - yb0) < 1e-4:
+            pr.add_tri(p0, p1, p2, uv0, uv1, uv2, nrm)
+        elif (yt1 - yb1) < 1e-4:
+            pr.add_tri(p0, p1, p3, uv0, uv1, uv3, nrm)
+        else:
+            pr.add_quad(p0, p1, p2, p3, uv0, uv1, uv2, uv3, nrm)
+    E.quad_world(mat, (x0, yt0, zc + hz), (x1, yt1, zc + hz), (x1, yt1, zc - hz), (x0, yt0, zc - hz))
+    E.quad_world(mat, (x0, yb0, zc - hz), (x1, yb1, zc - hz), (x1, yb1, zc + hz), (x0, yb0, zc + hz))
+
+
+def _wall_AlongZ_sloped(E, mat, xc, thick, z0, z1, yb, tile=1.6):
+    """Vach go chay doc theo truc Z tai X = xc co dinh om khit tran mai nghieng _y_main_roof(xc)."""
+    yt = _y_main_roof(xc)
+    h = max(0.05, yt - yb)
+    E.box(mat, (thick, h, abs(z1 - z0)), (xc, yb + h * 0.5, 0.5 * (z0 + z1)), tile=tile)
 
 
 def path_y(x):
@@ -107,7 +166,7 @@ def build_house_scene():
     ensure_custom_textures()
     B = GLBBuilder()
 
-    # --- Vat lieu PBR ---
+    # --- Vat lieu PBR (ket hop texture san co cua Canh 1 & Canh 2 de thong nhat phong canh) ---
     B.add_mat("dirt_path", (1.0, 1.0, 1.0), rough=0.92, tex_file="tex_dirt_path.png")
     B.add_mat("earth_bank", (0.28, 0.22, 0.14), rough=0.96)
     B.add_mat("paddy_water", (0.08, 0.11, 0.10), rough=0.14, metal=0.06)
@@ -135,9 +194,23 @@ def build_house_scene():
     B.add_mat("brass", (0.78, 0.62, 0.26), rough=0.26, metal=0.88)
     B.add_mat("porcelain", (0.88, 0.89, 0.90), rough=0.18)
     B.add_mat("porcelain_blue", (0.28, 0.40, 0.58), rough=0.22)
+    B.add_mat("bed_mat", (1.0, 1.0, 1.0), rough=0.86, tex_file="room_mat.png")
+    B.add_mat("bed_quilt_tex", (1.0, 1.0, 1.0), rough=0.90, tex_file="room_blanket.png")
     B.add_mat("bed_sheet", (0.86, 0.83, 0.76), rough=0.90)
-    B.add_mat("bed_quilt", (0.22, 0.30, 0.42), rough=0.92)
-    B.add_mat("pillow_cloth", (0.82, 0.76, 0.68), rough=0.88)
+    B.add_mat("pillow_cloth", (0.84, 0.78, 0.70), rough=0.88)
+    B.add_mat("book_a", (1.0, 1.0, 1.0), rough=0.78, tex_file="room_book_a.png")
+    B.add_mat("book_b", (1.0, 1.0, 1.0), rough=0.78, tex_file="room_book_b.png")
+    B.add_mat("cloth_shirt", (1.0, 1.0, 1.0), rough=0.88, tex_file="room_cloth_shirt.png")
+    B.add_mat("cloth_towel", (1.0, 1.0, 1.0), rough=0.90, tex_file="room_cloth_towel.png")
+    B.add_mat("slipper_tex", (1.0, 1.0, 1.0), rough=0.85, tex_file="room_slipper.png")
+    B.add_mat("photo_family", (1.0, 1.0, 1.0), rough=0.45, tex_file="doc_photo_family.png")
+    B.add_mat("doc_calendar", (1.0, 1.0, 1.0), rough=0.65, tex_file="doc_calendar.png")
+    B.add_mat("backpack_navy", (0.11, 0.14, 0.22), rough=0.84)
+    B.add_mat("backpack_strap", (0.06, 0.07, 0.09), rough=0.88)
+    B.add_mat("tote_canvas", (0.54, 0.48, 0.38), rough=0.88)
+    B.add_mat("rice_white", (0.94, 0.93, 0.89), rough=0.72)
+    B.add_mat("braised_fish", (0.38, 0.16, 0.06), rough=0.32)
+    B.add_mat("veg_soup", (0.18, 0.36, 0.14), rough=0.25)
     B.add_mat("cast_iron", (0.16, 0.16, 0.17), rough=0.62, metal=0.65)
     B.add_mat("ember_glow", (1.0, 0.32, 0.08), rough=0.40, emit=(1.0, 0.26, 0.05))
     B.add_mat("altar_lamp", (1.0, 0.35, 0.15), rough=0.30, emit=(1.0, 0.28, 0.08))
@@ -209,11 +282,11 @@ def build_house_scene():
                          (gx - dx * 1.3, gy + gh, gz - dz * 1.3 + side * 0.06))
 
     # -----------------------------------------------------------------
-    # B. CONG GACH MAI NGOI, TUONG RAO & SAN GACH DO MO RONG (Z = -9.0 .. +12.6)
+    # B. CONG GACH MAI NGOI, TUONG RAO & SAN GACH DO BAO QUANH (Z = -9.2 .. +13.6, X = 24.0 .. 43.2)
     # -----------------------------------------------------------------
     cy_y = 0.52
-    # San gach do mo rong sang phia phai de bao trum mat truoc gian bep go
-    E.box("courtyard_tile", (8.6, 0.24, 21.6), (28.2, cy_y - 0.12, 1.8), tile=1.6)
+    # San gach do phu kin tu cong ra tan tuong hau (khong con dat trong hoac thieu goc quanh nha)
+    E.box("courtyard_tile", (19.2, 0.24, 22.8), (33.6, cy_y - 0.12, 2.2), tile=1.6)
     gate_x = 24.2
     for sz in (-1.62, 1.62):
         E.box("brick_wall", (0.56, 2.35, 0.56), (gate_x, cy_y + 1.175, sz), tile=1.1)
@@ -226,18 +299,17 @@ def build_house_scene():
     for side in (-1.0, 1.0):
         E.box("iron_gate", (1.15, 1.72, 0.05), (gate_x + 0.62, cy_y + 0.94, side * 1.30), rot=(0.0, side * 0.12, 0.0))
 
-    # Tuong rao truoc trai (-9.0..-1.9) va truoc phai (+1.9..+12.6)
-    E.box("brick_wall", (0.24, 1.25, 7.15), (gate_x, cy_y + 0.625, -5.48), tile=1.3)
-    E.box("plaster_wall", (0.30, 0.08, 7.20), (gate_x, cy_y + 1.28, -5.48), tile=1.5)
-    E.box("brick_wall", (0.24, 1.25, 10.75), (gate_x, cy_y + 0.625, 7.28), tile=1.3)
-    E.box("plaster_wall", (0.30, 0.08, 10.80), (gate_x, cy_y + 1.28, 7.28), tile=1.5)
-    # Tuong bao hong trai (Z=-9.0), hong phai (Z=+12.6) va tuong hau (X=42.2)
-    E.box("brick_wall", (18.2, 1.35, 0.24), (33.2, cy_y + 0.675, -9.0), tile=1.3)
-    E.box("brick_wall", (18.2, 1.35, 0.24), (33.2, cy_y + 0.675, 12.6), tile=1.3)
-    E.box("brick_wall", (0.24, 1.45, 21.8), (42.2, cy_y + 0.725, 1.8), tile=1.3)
+    # Tuong rao truoc trai (-9.2..-1.9) va truoc phai (+1.9..+13.6) + hong + hau (X=43.2)
+    E.box("brick_wall", (0.24, 1.25, 7.35), (gate_x, cy_y + 0.625, -5.55), tile=1.3)
+    E.box("plaster_wall", (0.30, 0.08, 7.40), (gate_x, cy_y + 1.28, -5.55), tile=1.5)
+    E.box("brick_wall", (0.24, 1.25, 11.75), (gate_x, cy_y + 0.625, 7.75), tile=1.3)
+    E.box("plaster_wall", (0.30, 0.08, 11.80), (gate_x, cy_y + 1.28, 7.75), tile=1.5)
+    E.box("brick_wall", (19.1, 1.35, 0.24), (33.65, cy_y + 0.675, -9.20), tile=1.3)
+    E.box("brick_wall", (19.1, 1.35, 0.24), (33.65, cy_y + 0.675, 13.60), tile=1.3)
+    E.box("brick_wall", (0.24, 1.45, 23.0), (43.20, cy_y + 0.725, 2.20), tile=1.3)
 
     # Hang cau kieng truoc san + be nuoc mua
-    for z_palm in (-7.55, 10.85):
+    for z_palm in (-7.65, 11.65):
         for px in (25.6, 27.6, 29.6):
             E.box("brick_wall", (0.85, 0.24, 0.85), (px, cy_y + 0.12, z_palm), tile=0.8)
             E.cyl("palm_trunk", 0.095, 0.062, 5.4, (px, cy_y + 2.8, z_palm), segs=12, tile=1.0)
@@ -250,25 +322,25 @@ def build_house_scene():
                              (px + 0.14 * sa, top_y, z_palm - 0.14 * ca),
                              (px + 1.35 * ca + 0.20 * sa, top_y - 0.38, z_palm + 1.35 * sa - 0.20 * ca),
                              (px + 1.35 * ca - 0.20 * sa, top_y - 0.38, z_palm + 1.35 * sa + 0.20 * ca))
-    E.box("plaster_wall", (1.45, 1.05, 1.85), (30.4, cy_y + 0.525, 10.8), tile=1.2)
-    E.box("stone_blue", (1.55, 0.08, 1.95), (30.4, cy_y + 1.08, 10.8), tile=1.2)
+    E.box("plaster_wall", (1.45, 1.05, 1.85), (30.4, cy_y + 0.525, 11.5), tile=1.2)
+    E.box("stone_blue", (1.55, 0.08, 1.95), (30.4, cy_y + 1.08, 11.5), tile=1.2)
     for side in (-1.0, 1.0):
         E.cyl("porcelain_blue", 0.20, 0.27, 0.38, (30.1, cy_y + 0.19, side * 2.85), segs=12)
         E.cyl("palm_leaf", 0.30, 0.12, 0.48, (30.1, cy_y + 0.58, side * 2.85), segs=10)
 
     # -----------------------------------------------------------------
-    # C. NEN NHA CHINH 3 GIAN + NHA NGANG BEP & NHA VE SINH
+    # C. NEN NHA CHINH (3 GIAN 2 PHONG NGU) + NHA NGANG BEP & WC
     # -----------------------------------------------------------------
     ver_y = 0.97
     flr_y = 1.00
-    # De da xanh toan khoi (Z = -7.2 .. +11.8, X = 31.7 .. 41.3)
-    E.box("stone_blue", (9.65, ver_y - cy_y + 0.08, 19.1), (36.50, (cy_y + ver_y) * 0.5 - 0.04, 2.30), tile=1.4)
-    # Mat hien truoc (X = 31.7 .. 33.62, Z = -7.0 .. +11.6)
-    E.box("courtyard_tile", (1.95, 0.06, 18.7), (32.65, ver_y - 0.02, 2.30), tile=1.2)
-    # San gach bong co cho Nha chinh (Phong ngu + Phong khach) & Gian Bep (Z = -7.0 .. +11.6, X = 33.62 .. 41.2)
-    E.box("floor_home", (7.55, 0.08, 18.6), (37.40, flr_y - 0.03, 2.30), tile=1.35)
-    # San gach men chong tron rieng cho Nha Ve Sinh (X = 38.15 .. 41.15, Z = +9.10 .. +11.55)
-    E.box("floor_wc", (2.98, 0.085, 2.44), (39.65, flr_y - 0.025, 10.32), tile=0.9)
+    # De da xanh toan khoi (Z = -7.05 .. +12.45, X = 31.70 .. 41.95)
+    E.box("stone_blue", (10.25, ver_y - cy_y + 0.08, 19.50), (36.82, (cy_y + ver_y) * 0.5 - 0.04, 2.70), tile=1.4)
+    # Mat hien truoc (X = 31.70 .. 33.62, Z = -6.95 .. +12.35)
+    E.box("courtyard_tile", (1.94, 0.06, 19.30), (32.66, ver_y - 0.02, 2.70), tile=1.2)
+    # San gach bong co cho Nha chinh (Phong ba me + Phong khach + Phong Hanh) & Gian Bep (X = 33.62 .. 41.84, Z = -6.94 .. +12.34)
+    E.box("floor_home", (8.22, 0.08, 19.28), (37.73, flr_y - 0.03, 2.70), tile=1.35)
+    # San gach men chong tron rieng cho Nha Ve Sinh (X = 38.75 .. 41.80, Z = +9.80 .. +12.30)
+    E.box("floor_wc", (3.04, 0.085, 2.48), (40.27, flr_y - 0.024, 11.05), tile=0.9)
 
     # Bac tam cap da xanh chinh (Z = -2.45 .. +2.45)
     for sx_p, sy_top in [(30.70, cy_y + 0.15), (31.10, cy_y + 0.30), (31.50, cy_y + 0.45)]:
@@ -278,62 +350,53 @@ def build_house_scene():
         E.box("stone_blue", (1.45, 0.24, 0.20), (31.12, cy_y + 0.32, side * 2.52), rot=(0.0, 0.0, 0.34), tile=1.0)
 
     # -----------------------------------------------------------------
-    # D. KHUNG COT GO LIM, VI KEO CHONG RUONG & MAI NGOI (NHA CHINH + GIAN BEP)
+    # D. KHUNG COT GO LIM, VI KEO CHONG RUONG & MAI NGOI
     # -----------------------------------------------------------------
-    # Cot nha chinh 3 gian (Z = -6.85, -2.40, +2.40, +5.40) + Gian bep (Z = +8.50, +11.55)
-    main_bay_z = [-6.85, -2.40, 2.40, 5.40]
+    main_bay_z = [-6.85, -2.40, 2.40, 6.20]
     col_specs = [
-        (31.95, ver_y, 2.85, 0.135),
-        (33.62, flr_y, 3.35, 0.145),
-        (35.55, flr_y, 4.18, 0.175),
-        (38.45, flr_y, 4.18, 0.175),
-        (40.36, flr_y, 3.35, 0.145),
+        (31.95, ver_y, 2.82, 0.135),
+        (33.62, flr_y, 3.48, 0.145),
+        (36.05, flr_y, 4.45, 0.170),
+        (39.15, flr_y, 4.25, 0.170),
+        (41.80, flr_y, 3.15, 0.145),
     ]
     for zc in main_bay_z:
         for xc, yb, ch, rad in col_specs:
-            # Khong dat cot giua cua thong sang bep (Z=5.40, X=35.55 va 38.45 van o 2 ben hoac sat vach)
-            E.cyl("stone_blue", rad * 1.45, rad * 1.16, 0.14, (xc, yb + 0.07, zc), segs=16, tile=0.8)
-            E.cyl("wood_lim", rad, rad * 0.90, ch - 0.14, (xc, yb + 0.14 + (ch - 0.14) * 0.5, zc), segs=18, tile=1.4)
-        E.box("wood_lim", (3.10, 0.22, 0.18), (37.00, flr_y + 4.10, zc), tile=1.5)
-        E.box("wood_lim", (2.15, 0.18, 0.16), (34.58, flr_y + 3.72, zc), rot=(0.0, 0.0, 0.39), tile=1.4)
-        E.box("wood_lim", (2.15, 0.18, 0.16), (39.42, flr_y + 3.72, zc), rot=(0.0, 0.0, -0.39), tile=1.4)
-        E.box("wood_lim", (1.95, 0.16, 0.15), (32.78, flr_y + 3.10, zc), rot=(0.0, 0.0, 0.28), tile=1.4)
-        E.box("wood_carved", (1.65, 0.18, 0.16), (37.00, flr_y + 4.52, zc), tile=1.2)
-        E.cyl("wood_lim", 0.11, 0.10, 0.72, (37.00, flr_y + 4.50, zc), segs=14)
+            # Tranh dat cot chan giua vom cua bep (Z=6.20, X=36.05 dich sang sat mep vom 36.55)
+            xc_use = 36.55 if (zc in (2.40, 6.20) and abs(xc - 36.05) < 0.1) else xc
+            ch_use = (_y_main_roof(xc_use) - yb)
+            E.cyl("stone_blue", rad * 1.42, rad * 1.15, 0.13, (xc_use, yb + 0.065, zc), segs=16, tile=0.8)
+            E.cyl("wood_lim", rad, rad * 0.90, ch_use - 0.13, (xc_use, yb + 0.13 + (ch_use - 0.13) * 0.5, zc), segs=18, tile=1.4)
+        E.box("wood_lim", (3.60, 0.22, 0.18), (37.55, flr_y + 4.18, zc), tile=1.5)
+        E.box("wood_carved", (1.75, 0.18, 0.16), (37.30, flr_y + 4.62, zc), tile=1.2)
+        E.cyl("wood_lim", 0.11, 0.10, 0.68, (37.30, flr_y + 4.65, zc), segs=14)
 
-    # Cot go cho Gian Bep & WC (Z = +8.50, +11.55; mai bep thap hon nha chinh mot chut, dung kieu nha ngang go)
+    # Cot go cho Gian Bep & WC (Z = +9.25, +12.26)
     kit_col_specs = [
-        (31.95, ver_y, 2.55, 0.125),
-        (33.62, flr_y, 2.95, 0.135),
-        (37.40, flr_y, 3.65, 0.150),
-        (41.15, flr_y, 2.95, 0.135),
+        (31.95, ver_y, 0.125),
+        (33.62, flr_y, 0.135),
+        (37.55, flr_y, 0.150),
+        (41.80, flr_y, 0.135),
     ]
-    for zc in [8.50, 11.55]:
-        for xc, yb, ch, rad in kit_col_specs:
-            if zc == 8.50 and xc == 37.40:
-                continue  # de thoang giua gian bep
-            E.cyl("stone_blue", rad * 1.4, rad * 1.15, 0.13, (xc, yb + 0.065, zc), segs=14)
-            E.cyl("wood_lim", rad, rad * 0.90, ch - 0.13, (xc, yb + 0.13 + (ch - 0.13) * 0.5, zc), segs=16, tile=1.4)
-        E.box("wood_lim", (4.0, 0.18, 0.15), (35.50, flr_y + 3.28, zc), rot=(0.0, 0.0, 0.18), tile=1.4)
-        E.box("wood_lim", (4.0, 0.18, 0.15), (39.30, flr_y + 3.28, zc), rot=(0.0, 0.0, -0.18), tile=1.4)
+    for zc in [9.25, 12.26]:
+        for xc, yb, rad in kit_col_specs:
+            if zc == 9.25 and abs(xc - 37.55) < 0.1:
+                continue
+            ch_k = _y_kit_roof(xc) - yb
+            E.cyl("stone_blue", rad * 1.38, rad * 1.14, 0.12, (xc, yb + 0.06, zc), segs=14)
+            E.cyl("wood_lim", rad, rad * 0.90, ch_k - 0.12, (xc, yb + 0.12 + (ch_k - 0.12) * 0.5, zc), segs=16, tile=1.4)
 
-    # Xa ngang & thuong luong nha chinh (Z = -7.0 .. +5.55)
-    for xb, yb, szb in [
-        (31.95, ver_y + 2.82, (0.18, 0.20)),
-        (33.62, flr_y + 3.32, (0.18, 0.22)),
-        (35.55, flr_y + 4.12, (0.20, 0.24)),
-        (38.45, flr_y + 4.12, (0.20, 0.24)),
-        (40.36, flr_y + 3.32, (0.18, 0.22)),
-        (37.00, flr_y + 4.92, (0.22, 0.24)),
-    ]:
-        E.box("wood_lim", (szb[0], szb[1], 12.65), (xb, yb, -0.72), tile=2.0)
+    # Xa ngang & thuong luong nha chinh (Z = -7.00 .. +6.30)
+    z_mc, z_ml = -0.35, 13.40
+    for xb in (31.95, 33.62, 37.30, 41.80):
+        E.box("wood_lim", (0.18, 0.20, z_ml), (xb, _y_main_roof(xb) - 0.08, z_mc), tile=2.0)
 
-    # Xa ngang & thuong luong gian bep (Z = +5.35 .. +11.65)
-    for xb, yb in [(31.95, ver_y + 2.52), (33.62, flr_y + 2.92), (37.40, flr_y + 3.65), (41.15, flr_y + 2.92)]:
-        E.box("wood_lim", (0.16, 0.18, 6.40), (xb, yb, 8.50), tile=1.8)
+    # Xa ngang & thuong luong gian bep (Z = +6.22 .. +12.40)
+    for xb in (31.95, 33.62, 37.55, 41.80):
+        E.box("wood_lim", (0.16, 0.18, 6.20), (xb, _y_kit_roof(xb) - 0.08, 9.30), tile=1.8)
 
-    # Lan can con tien go o hien (gian trai -6.85..-2.45, va phia truoc gian khach phai + bep +2.45..+11.5)
-    for z0, z1 in [(-6.80, -2.48), (2.48, 11.48)]:
+    # Lan can con tien go o hien (hai ben tam cap: -6.82..-2.48 va +2.48..+12.20)
+    for z0, z1 in [(-6.82, -2.48), (2.48, 12.20)]:
         zm, zl = 0.5 * (z0 + z1), abs(z1 - z0)
         E.box("wood_lim", (0.10, 0.08, zl), (31.95, ver_y + 0.82, zm), tile=1.2)
         E.box("wood_lim", (0.10, 0.08, zl), (31.95, ver_y + 0.12, zm), tile=1.2)
@@ -341,115 +404,171 @@ def build_house_scene():
         for bz in np.linspace(z0 + 0.18, z1 - 0.18, n_sp):
             E.cyl("wood_carved", 0.028, 0.028, 0.66, (31.95, ver_y + 0.47, float(bz)), segs=10)
 
-    # Mai ngoi Nha Chinh (Z = -7.45 .. +5.75)
-    z_m0, z_m1 = -7.45, 5.75
+    # Mai ngoi Nha Chinh (Z = -7.45 .. +6.55)
+    z_m0, z_m1 = -7.45, 6.55
     zm_c, zm_w = 0.5 * (z_m0 + z_m1), (z_m1 - z_m0)
     for t_r in np.linspace(0.08, 0.96, 8):
-        E.box("wood_lim", (0.09, 0.09, zm_w * 0.98), (37.0 + (31.35 - 37.0) * t_r, 5.96 + (3.50 - 5.96) * t_r, zm_c), tile=2.0)
-    for t_r in np.linspace(0.12, 0.95, 6):
-        E.box("wood_lim", (0.09, 0.09, zm_w * 0.98), (37.0 + (40.95 - 37.0) * t_r, 5.96 + (3.90 - 5.96) * t_r, zm_c), tile=2.0)
-    E.quad_world("roof_tile", (31.20, 3.55, z_m0), (31.20, 3.55, z_m1), (37.00, 6.08, z_m1), (37.00, 6.08, z_m0), (0, 4.2), (8.8, 4.2), (8.8, 0), (0, 0))
-    E.quad_world("wood_warm", (31.22, 3.49, z_m1), (31.22, 3.49, z_m0), (37.00, 6.00, z_m0), (37.00, 6.00, z_m1), (0, 4.0), (8.8, 4.0), (8.8, 0), (0, 0))
-    E.quad_world("roof_tile", (37.00, 6.08, z_m0), (37.00, 6.08, z_m1), (41.05, 3.95, z_m1), (41.05, 3.95, z_m0), (0, 0), (8.8, 0), (8.8, 3.2), (0, 3.2))
-    E.quad_world("wood_warm", (37.00, 6.00, z_m1), (37.00, 6.00, z_m0), (41.03, 3.89, z_m0), (41.03, 3.89, z_m1), (0, 0), (8.8, 0), (8.8, 3.0), (0, 3.0))
-    E.box("plaster_wall", (0.28, 0.24, zm_w + 0.1), (37.00, 6.14, zm_c), tile=1.5)
+        xr = 37.30 + (31.20 - 37.30) * t_r
+        E.box("wood_lim", (0.09, 0.09, zm_w * 0.98), (xr, _y_main_roof(xr) - 0.04, zm_c), tile=2.0)
+    for t_r in np.linspace(0.10, 0.95, 7):
+        xr = 37.30 + (42.45 - 37.30) * t_r
+        E.box("wood_lim", (0.09, 0.09, zm_w * 0.98), (xr, _y_main_roof(xr) - 0.04, zm_c), tile=2.0)
+    E.quad_world("roof_tile", (31.20, 3.55, z_m0), (31.20, 3.55, z_m1), (37.30, 6.13, z_m1), (37.30, 6.13, z_m0), (0, 4.4), (9.2, 4.4), (9.2, 0), (0, 0))
+    E.quad_world("wood_warm", (31.20, 3.49, z_m1), (31.20, 3.49, z_m0), (37.30, 6.05, z_m0), (37.30, 6.05, z_m1), (0, 4.2), (9.2, 4.2), (9.2, 0), (0, 0))
+    E.quad_world("roof_tile", (37.30, 6.13, z_m0), (37.30, 6.13, z_m1), (42.45, 3.95, z_m1), (42.45, 3.95, z_m0), (0, 0), (9.2, 0), (9.2, 3.6), (0, 3.6))
+    E.quad_world("wood_warm", (37.30, 6.05, z_m1), (37.30, 6.05, z_m0), (42.45, 3.89, z_m0), (42.45, 3.89, z_m1), (0, 0), (9.2, 0), (9.2, 3.4), (0, 3.4))
+    E.box("plaster_wall", (0.28, 0.22, zm_w + 0.08), (37.30, 6.18, zm_c), tile=1.5)
+    # Diem go vien ria mai nha chinh
+    E.box("wood_lim", (0.08, 0.14, zm_w), (31.22, 3.48, zm_c), tile=1.6)
+    E.box("wood_lim", (0.08, 0.14, zm_w), (42.43, 3.88, zm_c), tile=1.6)
 
-    # Mai ngoi Gian Bep & WC (Z = +5.30 .. +12.00, dinh noc tai X=37.40, Y=4.78)
-    z_k0, z_k1 = 5.30, 12.00
+    # Mai ngoi Gian Bep & WC (Z = +6.25 .. +12.75, khop sat vach Z=6.20 khong xuyen sang nha chinh)
+    z_k0, z_k1 = 6.25, 12.75
     zk_c, zk_w = 0.5 * (z_k0 + z_k1), (z_k1 - z_k0)
     for t_r in np.linspace(0.12, 0.94, 6):
-        E.box("wood_lim", (0.08, 0.08, zk_w * 0.98), (37.4 + (31.40 - 37.4) * t_r, 4.70 + (3.25 - 4.70) * t_r, zk_c), tile=1.8)
-        E.box("wood_lim", (0.08, 0.08, zk_w * 0.98), (37.4 + (41.70 - 37.4) * t_r, 4.70 + (3.62 - 4.70) * t_r, zk_c), tile=1.8)
-    E.quad_world("roof_tile", (31.35, 3.28, z_k0), (31.35, 3.28, z_k1), (37.40, 4.80, z_k1), (37.40, 4.80, z_k0), (0, 3.5), (5.0, 3.5), (5.0, 0), (0, 0))
-    E.quad_world("wood_warm", (31.37, 3.22, z_k1), (31.37, 3.22, z_k0), (37.40, 4.72, z_k0), (37.40, 4.72, z_k1), (0, 3.5), (5.0, 3.5), (5.0, 0), (0, 0))
-    E.quad_world("roof_tile", (37.40, 4.80, z_k0), (37.40, 4.80, z_k1), (41.75, 3.65, z_k1), (41.75, 3.65, z_k0), (0, 0), (5.0, 0), (5.0, 2.8), (0, 2.8))
-    E.quad_world("wood_warm", (37.40, 4.72, z_k1), (37.40, 4.72, z_k0), (41.73, 3.59, z_k0), (41.73, 3.59, z_k1), (0, 0), (5.0, 0), (5.0, 2.8), (0, 2.8))
-    E.box("plaster_wall", (0.24, 0.20, zk_w + 0.1), (37.40, 4.86, zk_c), tile=1.5)
+        xr1 = 37.55 + (31.35 - 37.55) * t_r
+        xr2 = 37.55 + (42.40 - 37.55) * t_r
+        E.box("wood_lim", (0.08, 0.08, zk_w * 0.98), (xr1, _y_kit_roof(xr1) - 0.04, zk_c), tile=1.8)
+        E.box("wood_lim", (0.08, 0.08, zk_w * 0.98), (xr2, _y_kit_roof(xr2) - 0.04, zk_c), tile=1.8)
+    E.quad_world("roof_tile", (31.35, 3.28, z_k0), (31.35, 3.28, z_k1), (37.55, 4.84, z_k1), (37.55, 4.84, z_k0), (0, 3.6), (5.0, 3.6), (5.0, 0), (0, 0))
+    E.quad_world("wood_warm", (31.35, 3.22, z_k1), (31.35, 3.22, z_k0), (37.55, 4.76, z_k0), (37.55, 4.76, z_k1), (0, 3.6), (5.0, 3.6), (5.0, 0), (0, 0))
+    E.quad_world("roof_tile", (37.55, 4.84, z_k0), (37.55, 4.84, z_k1), (42.40, 3.65, z_k1), (42.40, 3.65, z_k0), (0, 0), (5.0, 0), (5.0, 3.0), (0, 3.0))
+    E.quad_world("wood_warm", (37.55, 4.76, z_k1), (37.55, 4.76, z_k0), (42.40, 3.59, z_k0), (42.40, 3.59, z_k1), (0, 0), (5.0, 0), (5.0, 3.0), (0, 3.0))
+    E.box("plaster_wall", (0.24, 0.20, zk_w + 0.04), (37.55, 4.88, zk_c), tile=1.5)
+    E.box("wood_lim", (0.08, 0.13, zk_w), (31.37, 3.21, zk_c), tile=1.6)
+    E.box("wood_lim", (0.08, 0.13, zk_w), (42.38, 3.58, zk_c), tile=1.6)
 
     # -----------------------------------------------------------------
-    # E. VACH GO BAO QUANH & VACH NGAN CAC PHONG (TAT CA BANG GO!)
+    # E. VACH GO BAO QUANH, COT GOC, PHAO CHAN TUONG & VACH NGAN 5 PHONG (KHONG THIEU GOC!)
     # -----------------------------------------------------------------
-    # 1) Vach hau Nha Chinh (X = 40.36, Z = -6.90 .. +5.40) + Vach hau Gian Bep & WC (X = 41.18, Z = +5.40 .. +11.60)
-    E.box("wood_warm", (0.12, 3.34, 12.35), (40.36, flr_y + 1.67, -0.72), tile=1.8)
-    E.box("wood_lim", (0.16, 0.10, 12.40), (40.36, flr_y + 1.05, -0.72), tile=1.8)
-    E.box("wood_warm", (0.12, 2.96, 6.25), (41.18, flr_y + 1.48, 8.50), tile=1.6)
-    E.box("wood_warm", (0.85, 3.10, 0.12), (40.77, flr_y + 1.55, 5.40), tile=1.2)  # noi vach hau 40.36 -> 41.18
+    fx, rx_back = 33.62, 41.80
+    zw_l, zw_r = -6.90, 12.30
 
-    # 2) Vach dau hoi Trai (Phong ngu Z = -6.90) & Vach dau hoi Phai (Bep/WC Z = +11.58)
-    # Hoi trai (co cua so song go cho phong ngu)
-    zw_l = -6.90
-    E.box("wood_warm", (6.80, 1.10, 0.12), (37.00, flr_y + 0.55, zw_l), tile=1.6)
-    E.box("wood_warm", (6.80, 1.14, 0.12), (37.00, flr_y + 2.77, zw_l), tile=1.6)
-    E.box("wood_warm", (2.50, 1.10, 0.12), (34.85, flr_y + 1.65, zw_l), tile=1.6)
-    E.box("wood_warm", (2.50, 1.10, 0.12), (39.15, flr_y + 1.65, zw_l), tile=1.6)
-    for wx in np.linspace(36.22, 37.78, 8):
-        E.cyl("wood_carved", 0.022, 0.022, 1.08, (float(wx), flr_y + 1.65, zw_l), segs=8)
-    E.tri_world("wood_warm", (31.55, ver_y + 2.84, zw_l), (40.75, flr_y + 3.20, zw_l), (37.00, flr_y + 5.05, zw_l))
-    E.box("wood_warm", (1.70, 2.95, 0.12), (32.78, ver_y + 1.475, zw_l), tile=1.5)
+    # 1) Vach hau X = 41.80:
+    # - Doan Nha Chinh (-6.90 .. +2.40): kin cao 3.16m (Phong ba me + Gian tho)
+    E.box("wood_warm", (0.13, 3.16, 9.34), (rx_back, flr_y + 1.58, -2.25), tile=1.8)
+    E.box("wood_lim", (0.17, 0.09, 9.36), (rx_back, flr_y + 1.05, -2.25), tile=1.8)
+    # - Doan Phong Ngu Cua Hanh (+2.40 .. +6.20, cao 3.16m, co CUA SO SONG GO nhin ra vuon sau Z = 3.55 .. 5.05)
+    E.box("wood_warm", (0.13, 1.05, 3.84), (rx_back, flr_y + 0.525, 4.30), tile=1.5)
+    E.box("wood_warm", (0.13, 1.01, 3.84), (rx_back, flr_y + 2.655, 4.30), tile=1.5)
+    E.box("wood_warm", (0.13, 1.10, 1.18), (rx_back, flr_y + 1.60, 2.98), tile=1.3)
+    E.box("wood_warm", (0.13, 1.10, 1.18), (rx_back, flr_y + 1.60, 5.62), tile=1.3)
+    E.box("wood_lim", (0.18, 0.08, 1.62), (rx_back, flr_y + 1.05, 4.30))
+    E.box("wood_lim", (0.18, 0.08, 1.62), (rx_back, flr_y + 2.15, 4.30))
+    for wz_h in np.linspace(3.72, 4.88, 7):
+        E.cyl("wood_carved", 0.022, 0.022, 1.06, (rx_back, flr_y + 1.60, float(wz_h)), segs=8)
+    # - Doan Gian Bep & WC (+6.20 .. +12.30, cao 2.73m khop mai bep)
+    E.box("wood_warm", (0.13, 2.73, 6.14), (rx_back, flr_y + 1.365, 9.25), tile=1.6)
 
-    # Hoi phai gian bep & WC (Z = +11.58, X = 33.62 .. 41.20) + bit doc
-    zw_r = 11.58
-    E.box("wood_warm", (7.60, 2.96, 0.12), (37.40, flr_y + 1.48, zw_r), tile=1.6)
-    E.tri_world("wood_warm", (31.40, ver_y + 2.50, zw_r), (41.70, flr_y + 2.86, zw_r), (37.40, flr_y + 3.78, zw_r))
-    E.box("wood_warm", (1.70, 2.60, 0.12), (32.78, ver_y + 1.30, zw_r), tile=1.5)
-    # Tam giac bit doc nha chinh phia tren mai bep (Z = +5.40)
-    E.tri_world("wood_warm", (31.55, ver_y + 2.84, 5.40), (40.75, flr_y + 3.20, 5.40), (37.00, flr_y + 5.05, 5.40))
+    # 2) Vach dau hoi Trai (Phong ngu Ba Me Z = -6.90) + bit doc 2 mat kin sat mai
+    E.box("wood_warm", (8.22, 1.08, 0.13), (37.71, flr_y + 0.54, zw_l), tile=1.6)
+    E.box("wood_warm", (8.22, 0.98, 0.13), (37.71, flr_y + 2.67, zw_l), tile=1.6)
+    E.box("wood_warm", (2.82, 1.10, 0.13), (35.01, flr_y + 1.63, zw_l), tile=1.5)
+    E.box("wood_warm", (3.62, 1.10, 0.13), (40.01, flr_y + 1.63, zw_l), tile=1.5)
+    E.box("wood_lim", (1.88, 0.08, 0.18), (37.31, flr_y + 1.08, zw_l))
+    E.box("wood_lim", (1.88, 0.08, 0.18), (37.31, flr_y + 2.18, zw_l))
+    for wx in np.linspace(36.55, 38.07, 8):
+        E.cyl("wood_carved", 0.022, 0.022, 1.06, (float(wx), flr_y + 1.63, zw_l), segs=8)
+    E.box("wood_warm", (1.70, 2.83, 0.13), (32.78, ver_y + 1.415, zw_l), tile=1.5)
+    _gable_segment(E, "wood_warm", zw_l, 0.13, 31.93, ver_y + 2.82, _y_main_roof(31.93), 33.63, ver_y + 2.82, _y_main_roof(33.63))
+    _gable_segment(E, "wood_warm", zw_l, 0.13, 33.60, flr_y + 3.16, _y_main_roof(33.60), 37.30, flr_y + 3.16, _y_main_roof(37.30))
+    _gable_segment(E, "wood_warm", zw_l, 0.13, 37.30, flr_y + 3.16, _y_main_roof(37.30), 41.82, flr_y + 3.16, _y_main_roof(41.82))
 
-    # 3) Mat tien go X = 33.62 (Phong ngu + Cua buc ban Phong khach + Mat tien Gian bep)
-    fx = 33.62
+    # 3) Vach dau hoi Phai (Gian Bep & WC Z = +12.30) + bit doc 2 mat kin sat mai bep
+    E.box("wood_warm", (8.22, 2.73, 0.13), (37.71, flr_y + 1.365, zw_r), tile=1.6)
+    E.box("wood_warm", (1.70, 2.39, 0.13), (32.78, ver_y + 1.195, zw_r), tile=1.5)
+    _gable_segment(E, "wood_warm", zw_r, 0.13, 31.93, ver_y + 2.38, _y_kit_roof(31.93), 33.63, ver_y + 2.38, _y_kit_roof(33.63))
+    _gable_segment(E, "wood_warm", zw_r, 0.13, 33.60, flr_y + 2.73, _y_kit_roof(33.60), 37.55, flr_y + 2.73, _y_kit_roof(37.55))
+    _gable_segment(E, "wood_warm", zw_r, 0.13, 37.55, flr_y + 2.73, _y_kit_roof(37.55), 41.82, flr_y + 2.73, _y_kit_roof(41.82))
+
+    # 4) Mat tien go X = 33.62 (Phong Ba Me + Cua buc ban Phong Khach + Sanh Phai + Gian Bep)
     E.box("wood_lim", (0.18, 0.04, 2.68), (fx, flr_y + 0.02, 0.0), tile=1.2)
-    E.box("wood_lim", (0.18, 0.14, 4.80), (fx, flr_y + 2.44, 0.0), tile=1.5)
-    E.box("wood_warm", (0.10, 0.80, 4.70), (fx, flr_y + 2.90, 0.0), tile=1.4)
+    E.box("wood_lim", (0.18, 0.14, 4.82), (fx, flr_y + 2.44, 0.0), tile=1.5)
+    E.box("wood_warm", (0.12, 1.02, 4.76), (fx, flr_y + 3.01, 0.0), tile=1.4)
     for side in (-1.0, 1.0):
-        E.box("wood_carved", (0.10, 2.38, 0.98), (fx, flr_y + 1.19, side * 1.83), tile=1.1)
-        E.box("wood_lim", (0.15, 2.42, 0.12), (fx, flr_y + 1.21, side * 1.34), tile=1.2)
+        E.box("wood_carved", (0.11, 2.38, 0.98), (fx, flr_y + 1.19, side * 1.83), tile=1.1)
+        E.box("wood_lim", (0.16, 2.42, 0.12), (fx, flr_y + 1.21, side * 1.34), tile=1.2)
         for oy, oh in [(0.46, 0.62), (1.36, 0.82), (2.08, 0.34)]:
-            E.box("wood_lim", (0.13, oh, 0.72), (fx, flr_y + oy, side * 1.83), tile=0.9)
+            E.box("wood_lim", (0.14, oh, 0.72), (fx, flr_y + oy, side * 1.83), tile=0.9)
 
-    # Mat tien Phong Ngu (Z = -6.85 .. -2.45) & Mat tien Phong Khach Phai (Z = +2.45 .. +5.35) & Gian Bep (+5.45 .. +11.55)
-    for z_a, z_b, win_h_top in [(-6.85, -2.45, 3.32), (2.45, 5.35, 3.32), (5.45, 11.52, 2.95)]:
+    for z_a, z_b, win_h_top in [(-6.88, -2.42, 3.50), (2.42, 6.18, 3.50), (6.22, 12.28, 2.78)]:
         zc_w, zw_len = 0.5 * (z_a + z_b), abs(z_b - z_a)
         win_w = min(1.80, zw_len * 0.45)
         side_len = (zw_len - win_w) * 0.5
-        E.box("wood_warm", (0.12, 1.05, zw_len), (fx, flr_y + 0.525, zc_w), tile=1.5)
-        E.box("wood_warm", (0.12, win_h_top - 2.18, zw_len), (fx, flr_y + 2.18 + (win_h_top - 2.18) * 0.5, zc_w), tile=1.5)
-        E.box("wood_carved", (0.12, 1.13, side_len), (fx, flr_y + 1.615, z_a + side_len * 0.5), tile=1.2)
-        E.box("wood_carved", (0.12, 1.13, side_len), (fx, flr_y + 1.615, z_b - side_len * 0.5), tile=1.2)
-        E.box("wood_lim", (0.16, 0.08, win_w + 0.1), (fx, flr_y + 1.05, zc_w))
-        E.box("wood_lim", (0.16, 0.08, win_w + 0.1), (fx, flr_y + 2.18, zc_w))
+        E.box("wood_warm", (0.13, 1.05, zw_len), (fx, flr_y + 0.525, zc_w), tile=1.5)
+        E.box("wood_warm", (0.13, win_h_top - 2.18, zw_len), (fx, flr_y + 2.18 + (win_h_top - 2.18) * 0.5, zc_w), tile=1.5)
+        E.box("wood_carved", (0.13, 1.13, side_len), (fx, flr_y + 1.615, z_a + side_len * 0.5), tile=1.2)
+        E.box("wood_carved", (0.13, 1.13, side_len), (fx, flr_y + 1.615, z_b - side_len * 0.5), tile=1.2)
+        E.box("wood_lim", (0.17, 0.08, win_w + 0.1), (fx, flr_y + 1.05, zc_w))
+        E.box("wood_lim", (0.17, 0.08, win_w + 0.1), (fx, flr_y + 2.18, zc_w))
         for wz in np.linspace(zc_w - win_w * 0.42, zc_w + win_w * 0.42, 7):
             E.cyl("wood_carved", 0.022, 0.022, 1.08, (fx, flr_y + 1.615, float(wz)), segs=8)
 
-    # 4) VACH NGAN PHONG NGU BANG GO (Z = -2.40, X = 33.62 .. 40.36; cua phong ngu tai X = 34.55 .. 35.50)
-    E.box("wood_warm", (0.92, 3.30, 0.10), (34.08, flr_y + 1.65, -2.40), tile=1.4)
-    E.box("wood_warm", (4.84, 3.30, 0.10), (37.94, flr_y + 1.65, -2.40), tile=1.6)
-    E.box("wood_warm", (0.96, 1.18, 0.10), (35.02, flr_y + 2.71, -2.40), tile=1.2)  # mang tren cua phong ngu
-    E.box("wood_lim", (1.04, 0.09, 0.15), (35.02, flr_y + 2.12, -2.40))             # khung mi cua phong ngu
-    E.box("wood_lim", (0.08, 2.12, 0.15), (34.55, flr_y + 1.06, -2.40))
-    E.box("wood_lim", (0.08, 2.12, 0.15), (35.50, flr_y + 1.06, -2.40))
+    # 5) VACH NGAN PHONG NGU BA ME (Z = -2.40, X = 33.62 .. 41.80; cua DoorParents tai X = 34.58 .. 35.50)
+    E.box("wood_warm", (0.96, 3.16, 0.12), (34.10, flr_y + 1.58, -2.40), tile=1.4)
+    E.box("wood_warm", (6.30, 3.16, 0.12), (38.65, flr_y + 1.58, -2.40), tile=1.6)
+    E.box("wood_warm", (0.96, 1.06, 0.12), (35.04, flr_y + 2.63, -2.40), tile=1.2)
+    E.box("wood_lim", (1.04, 0.09, 0.17), (35.04, flr_y + 2.11, -2.40))
+    E.box("wood_lim", (0.08, 2.12, 0.17), (34.56, flr_y + 1.06, -2.40))
+    E.box("wood_lim", (0.08, 2.12, 0.17), (35.52, flr_y + 1.06, -2.40))
+    _gable_segment(E, "wood_warm", -2.40, 0.12, 33.62, flr_y + 3.16, _y_main_roof(33.62), 37.30, flr_y + 3.16, _y_main_roof(37.30))
+    _gable_segment(E, "wood_warm", -2.40, 0.12, 37.30, flr_y + 3.16, _y_main_roof(37.30), 41.80, flr_y + 3.16, _y_main_roof(41.80))
 
-    # 5) VACH NGAN THONG SANG GIAN BEP BANG GO (Z = +5.40, X = 33.62 .. 40.36; vom cua rong X = 35.20 .. 37.30)
-    E.box("wood_warm", (1.56, 3.10, 0.11), (34.40, flr_y + 1.55, 5.40), tile=1.4)
-    E.box("wood_warm", (3.04, 3.10, 0.11), (38.84, flr_y + 1.55, 5.40), tile=1.5)
-    E.box("wood_warm", (2.12, 0.85, 0.11), (36.25, flr_y + 2.68, 5.40), tile=1.4)
-    E.box("wood_lim", (2.20, 0.12, 0.17), (36.25, flr_y + 2.24, 5.40))
-    E.box("wood_lim", (0.10, 2.24, 0.17), (35.20, flr_y + 1.12, 5.40))
-    E.box("wood_lim", (0.10, 2.24, 0.17), (37.30, flr_y + 1.12, 5.40))
+    # 6) VACH NGAN PHONG NGU CUA HANH (Z = +2.40..+6.20, X = 36.55..41.80; cua DoorHanh tai X = 36.55, Z = 3.65..4.57)
+    # - Vach hong trai phong Hanh (Z = +2.40, X = 36.55 .. 41.80) + bit doc sat mai
+    E.box("wood_warm", (5.26, 3.16, 0.12), (39.18, flr_y + 1.58, 2.40), tile=1.6)
+    _gable_segment(E, "wood_warm", 2.40, 0.12, 36.55, flr_y + 3.16, _y_main_roof(36.55), 37.30, flr_y + 3.16, _y_main_roof(37.30))
+    _gable_segment(E, "wood_warm", 2.40, 0.12, 37.30, flr_y + 3.16, _y_main_roof(37.30), 41.80, flr_y + 3.16, _y_main_roof(41.80))
+    # - Vach mat truoc phong Hanh (X = 36.55, Z = +2.40 .. +6.20, cao khit mai _y_main_roof(36.55))
+    _wall_AlongZ_sloped(E, "wood_warm", 36.55, 0.12, 2.40, 3.65, flr_y, tile=1.4)
+    _wall_AlongZ_sloped(E, "wood_warm", 36.55, 0.12, 4.57, 6.20, flr_y, tile=1.4)
+    _wall_AlongZ_sloped(E, "wood_warm", 36.55, 0.12, 3.63, 4.59, flr_y + 2.10, tile=1.2)
+    E.box("wood_lim", (0.17, 0.09, 1.04), (36.55, flr_y + 2.11, 4.11))
+    E.box("wood_lim", (0.17, 2.12, 0.08), (36.55, flr_y + 1.06, 3.63))
+    E.box("wood_lim", (0.17, 2.12, 0.08), (36.55, flr_y + 1.06, 4.59))
 
-    # 6) VACH GO KHEP KIN NHA VE SINH (X = 38.15..41.18, Z = +9.10..+11.58; cua WC tai X = 38.15, Z = 9.45..10.35)
-    E.box("wood_warm", (3.02, 2.85, 0.10), (39.66, flr_y + 1.425, 9.10), tile=1.4)  # vach hong WC
-    E.box("wood_warm", (0.10, 2.85, 0.35), (38.15, flr_y + 1.425, 9.27), tile=1.0)
-    E.box("wood_warm", (0.10, 2.85, 1.22), (38.15, flr_y + 1.425, 10.96), tile=1.2)
-    E.box("wood_warm", (0.10, 0.78, 0.92), (38.15, flr_y + 2.46, 9.90), tile=1.0)
-    E.box("wood_lim", (0.15, 0.08, 0.98), (38.15, flr_y + 2.06, 9.90))
-    E.box("wood_lim", (0.15, 2.06, 0.08), (38.15, flr_y + 1.03, 9.44))
-    E.box("wood_lim", (0.15, 2.06, 0.08), (38.15, flr_y + 1.03, 10.36))
-    E.box("wood_warm", (3.02, 0.08, 2.48), (39.66, flr_y + 2.86, 10.34), tile=1.4)  # tran go rieng cho WC kin dao
+    # 7) VACH NGAN NHA CHINH & GIAN BEP (Z = +6.20, X = 33.62 .. 41.80; vom cua sang bep tai X = 34.15 .. 35.95)
+    E.box("wood_warm", (0.55, 3.10, 0.12), (33.89, flr_y + 1.55, 6.20), tile=1.3)
+    E.box("wood_warm", (5.86, 3.10, 0.12), (38.88, flr_y + 1.55, 6.20), tile=1.6)
+    E.box("wood_warm", (1.84, 0.84, 0.12), (35.05, flr_y + 2.68, 6.20), tile=1.4)
+    E.box("wood_lim", (1.92, 0.12, 0.18), (35.05, flr_y + 2.26, 6.20))
+    E.box("wood_lim", (0.10, 2.26, 0.18), (34.15, flr_y + 1.13, 6.20))
+    E.box("wood_lim", (0.10, 2.26, 0.18), (35.95, flr_y + 1.13, 6.20))
+    _gable_segment(E, "wood_warm", 6.20, 0.12, 31.36, _y_kit_roof(31.36), _y_main_roof(31.36), 33.62, _y_kit_roof(33.62), _y_main_roof(33.62))
+    _gable_segment(E, "wood_warm", 6.20, 0.12, 33.62, flr_y + 3.10, _y_main_roof(33.62), 37.30, flr_y + 3.10, _y_main_roof(37.30))
+    _gable_segment(E, "wood_warm", 6.20, 0.12, 37.30, flr_y + 3.10, _y_main_roof(37.30), 41.82, flr_y + 3.10, _y_main_roof(41.82))
+    _gable_segment(E, "wood_warm", 6.20, 0.12, 41.80, _y_kit_roof(41.80), _y_main_roof(41.80), 42.42, _y_kit_roof(42.42), _y_main_roof(42.42))
+
+    # 8) VACH GO KHEP KIN NHA VE SINH (X = 38.75..41.80, Z = +9.80..+12.30; cua WC tai X = 38.75, Z = 10.16..11.04)
+    E.box("wood_warm", (3.06, 2.73, 0.11), (40.27, flr_y + 1.365, 9.80), tile=1.4)
+    E.box("wood_warm", (0.11, 2.73, 0.36), (38.75, flr_y + 1.365, 9.98), tile=1.0)
+    E.box("wood_warm", (0.11, 2.73, 1.26), (38.75, flr_y + 1.365, 11.67), tile=1.2)
+    E.box("wood_warm", (0.11, 0.67, 0.90), (38.75, flr_y + 2.395, 10.60), tile=1.0)
+    E.box("wood_lim", (0.16, 0.08, 0.96), (38.75, flr_y + 2.06, 10.60))
+    E.box("wood_lim", (0.16, 2.06, 0.08), (38.75, flr_y + 1.03, 10.14))
+    E.box("wood_lim", (0.16, 2.06, 0.08), (38.75, flr_y + 1.03, 11.06))
+    E.box("wood_warm", (3.06, 0.08, 2.50), (40.27, flr_y + 2.72, 11.05), tile=1.4)
+
+    # 9) COT GOC VUONG & PHAO LEN CHAN TUONG CHO MOI GOC PHONG (dam bao 100% khong ho goc / khe sang!)
+    corner_posts = [
+        (33.62, -6.90, 3.48), (41.80, -6.90, 3.16), (41.80, -2.40, 3.16), (41.80, 2.40, 3.16),
+        (36.55, 2.40, 4.72), (36.55, 6.20, 4.72), (41.80, 6.20, 3.16),
+        (33.62, 6.20, 3.48), (33.62, 12.30, 2.76), (41.80, 12.30, 2.73),
+        (38.75, 9.80, 2.73), (38.75, 12.30, 2.73), (41.80, 9.80, 2.73),
+    ]
+    for cx_p, cz_p, ch_p in corner_posts:
+        E.box("wood_lim", (0.17, ch_p, 0.17), (cx_p, flr_y + ch_p * 0.5, cz_p), tile=1.2)
+    # Len chan tuong go lim chay quanh cac phong
+    E.box("wood_lim", (8.18, 0.09, 0.16), (37.71, flr_y + 0.045, zw_l))
+    E.box("wood_lim", (8.18, 0.09, 0.16), (37.71, flr_y + 0.045, zw_r))
+    E.box("wood_lim", (0.16, 0.09, 19.20), (rx_back, flr_y + 0.045, 2.70))
+    E.box("wood_lim", (5.25, 0.09, 0.15), (39.18, flr_y + 0.045, 2.40))
+    E.box("wood_lim", (5.85, 0.09, 0.15), (38.88, flr_y + 0.045, 6.20))
 
     # -----------------------------------------------------------------
-    # F. CAC CANH CUA GO XOAY BAN LE (Tach Node rieng cho Godot!)
+    # F. CAC CANH CUA GO XOAY BAN LE & VAT THE DONG (Node rieng cho Godot!)
     # -----------------------------------------------------------------
-    # 1) Hai canh cua buc ban chinh vao Phong Khach
+    # 1) Hai canh cua buc ban chinh + Then cai cua go ben trong (DoorLatch)
     for dname, side in [("DoorHouseL", -1.0), ("DoorHouseR", 1.0)]:
         hz = side * 1.30
         D = B.new_group(dname, origin=(fx, flr_y, hz))
@@ -459,40 +578,79 @@ def build_house_scene():
         for oy, oh in [(0.45, 0.60), (1.35, 0.84), (2.08, 0.34)]:
             D.box("wood_lim", (0.105, oh, lw - 0.24), (fx, flr_y + oy, hz + zc_l), tile=0.8)
         hnd_z = hz - side * (lw - 0.14)
-        D.box("brass", (0.12, 0.18, 0.06), (fx, flr_y + 1.12, hnd_z))
-        D.cyl("brass", 0.045, 0.045, 0.03, (fx - 0.07, flr_y + 1.08, hnd_z), rot=(0.0, 0.0, math.pi * 0.5), segs=12)
+        D.box("brass", (0.13, 0.18, 0.06), (fx, flr_y + 1.12, hnd_z))
+        D.cyl("brass", 0.045, 0.045, 0.03, (fx - 0.075, flr_y + 1.08, hnd_z), rot=(0.0, 0.0, math.pi * 0.5), segs=12)
+        D.box("wood_lim", (0.07, 0.12, 0.05), (fx + 0.07, flr_y + 1.15, side * 0.32))  # khuyet giu then cai
+    DLatch = B.new_group("DoorLatch", origin=(fx + 0.085, flr_y + 1.15, 0.0))
+    DLatch.box("wood_lim", (0.055, 0.075, 0.96), (fx + 0.085, flr_y + 1.15, 0.0), tile=0.8)
 
-    # 2) Canh cua go Phong Ngu (DoorBedroom, ban le tai X=34.58, Z=-2.40, rong 0.88m doc theo +X)
-    DBed = B.new_group("DoorBedroom", origin=(34.58, flr_y, -2.40))
-    DBed.box("wood_carved", (0.88, 2.06, 0.055), (34.58 + 0.44, flr_y + 1.04, -2.40), tile=1.0)
-    DBed.box("wood_lim", (0.66, 0.76, 0.075), (34.58 + 0.44, flr_y + 1.48, -2.40), tile=0.8)
-    DBed.box("wood_lim", (0.66, 0.64, 0.075), (34.58 + 0.44, flr_y + 0.58, -2.40), tile=0.8)
-    DBed.cyl("brass", 0.025, 0.025, 0.11, (34.58 + 0.78, flr_y + 1.02, -2.40), rot=(math.pi * 0.5, 0.0, 0.0), segs=10)
+    # 2) Cua Phong Ngu Cua Ba Me (DoorParents, ban le tai X=34.58, Z=-2.40)
+    DPar = B.new_group("DoorParents", origin=(34.58, flr_y, -2.40))
+    DPar.box("wood_carved", (0.88, 2.04, 0.055), (34.58 + 0.44, flr_y + 1.03, -2.40), tile=1.0)
+    DPar.box("wood_lim", (0.66, 0.76, 0.078), (34.58 + 0.44, flr_y + 1.47, -2.40), tile=0.8)
+    DPar.box("wood_lim", (0.66, 0.64, 0.078), (34.58 + 0.44, flr_y + 0.57, -2.40), tile=0.8)
+    DPar.cyl("brass", 0.026, 0.026, 0.12, (34.58 + 0.78, flr_y + 1.02, -2.40), rot=(math.pi * 0.5, 0.0, 0.0), segs=10)
 
-    # 3) Canh cua go Nha Ve Sinh (DoorWC, ban le tai X=38.15, Z=9.46, rong 0.86m doc theo +Z)
-    DWc = B.new_group("DoorWC", origin=(38.15, flr_y, 9.46))
-    DWc.box("wood_carved", (0.055, 2.02, 0.86), (38.15, flr_y + 1.02, 9.46 + 0.43), tile=1.0)
-    DWc.box("wood_lim", (0.075, 0.72, 0.64), (38.15, flr_y + 1.44, 9.46 + 0.43), tile=0.8)
-    DWc.box("wood_lim", (0.075, 0.62, 0.64), (38.15, flr_y + 0.56, 9.46 + 0.43), tile=0.8)
-    DWc.cyl("chrome_metal", 0.024, 0.024, 0.11, (38.15, flr_y + 1.00, 9.46 + 0.75), rot=(0.0, 0.0, math.pi * 0.5), segs=10)
+    # 3) Cua Phong Ngu Cua Hanh (DoorHanh, ban le tai X=36.55, Z=3.65, mo vao trong phong +82 do)
+    DHanh = B.new_group("DoorHanh", origin=(36.55, flr_y, 3.65))
+    DHanh.box("wood_carved", (0.055, 2.04, 0.88), (36.55, flr_y + 1.03, 3.65 + 0.44), tile=1.0)
+    DHanh.box("wood_lim", (0.078, 0.76, 0.66), (36.55, flr_y + 1.47, 3.65 + 0.44), tile=0.8)
+    DHanh.box("wood_lim", (0.078, 0.64, 0.66), (36.55, flr_y + 0.57, 3.65 + 0.44), tile=0.8)
+    DHanh.cyl("brass", 0.026, 0.026, 0.12, (36.55, flr_y + 1.02, 3.65 + 0.78), rot=(0.0, 0.0, math.pi * 0.5), segs=10)
 
-    # Bong den treo cac gian
+    # 4) Cua Nha Ve Sinh (DoorWC, ban le tai X=38.75, Z=10.16)
+    DWc = B.new_group("DoorWC", origin=(38.75, flr_y, 10.16))
+    DWc.box("wood_carved", (0.055, 2.02, 0.86), (38.75, flr_y + 1.02, 10.16 + 0.43), tile=1.0)
+    DWc.box("wood_lim", (0.075, 0.72, 0.64), (38.75, flr_y + 1.44, 10.16 + 0.43), tile=0.8)
+    DWc.box("wood_lim", (0.075, 0.62, 0.64), (38.75, flr_y + 0.56, 10.16 + 0.43), tile=0.8)
+    DWc.cyl("chrome_metal", 0.024, 0.024, 0.11, (38.75, flr_y + 1.00, 10.16 + 0.75), rot=(0.0, 0.0, math.pi * 0.5), segs=10)
+
+    # 5) Hanh ly cua Hanh dat tren ke go trong phong Hanh (HanhLuggage: ba lo xanh den dong bo Canh 1 + tui vai)
+    lug_x, lug_y, lug_z = 38.78, flr_y + 0.34, 2.78
+    HLug = B.new_group("HanhLuggage", origin=(lug_x, lug_y, lug_z))
+    HLug.box("backpack_navy", (0.31, 0.41, 0.22), (lug_x - 0.12, lug_y + 0.205, lug_z), rot=(0.10, 0.14, 0.0))
+    HLug.ellipsoid("backpack_navy", (0.155, 0.07, 0.11), (lug_x - 0.12, lug_y + 0.40, lug_z - 0.02), rot=(0.0, 0.14, 0.0), segs=12, rings=6)
+    HLug.box("backpack_navy", (0.23, 0.19, 0.06), (lug_x - 0.11, lug_y + 0.14, lug_z + 0.12), rot=(0.10, 0.14, 0.0))
+    for sx_st in (-0.08, 0.08):
+        HLug.box("backpack_strap", (0.04, 0.32, 0.025), (lug_x - 0.12 + sx_st, lug_y + 0.21, lug_z - 0.11))
+        HLug.box("brass", (0.028, 0.022, 0.015), (lug_x - 0.11 + sx_st, lug_y + 0.22, lug_z + 0.15))
+    HLug.torus("backpack_strap", 0.042, 0.010, (lug_x - 0.12, lug_y + 0.45, lug_z - 0.02), rot=(math.pi * 0.5, 0.0, 0.0), major_segs=10, minor_segs=6)
+    # Tui vai nho dung do ca nhan dat canh ba lo
+    HLug.ellipsoid("tote_canvas", (0.15, 0.13, 0.12), (lug_x + 0.19, lug_y + 0.12, lug_z + 0.02), segs=12, rings=8)
+    HLug.torus("backpack_strap", 0.065, 0.010, (lug_x + 0.19, lug_y + 0.24, lug_z + 0.02), rot=(math.pi * 0.5, 0.2, 0.0), major_segs=10, minor_segs=6)
+
+    # 6) Chiec long ban may tre (FoodCover) & phan com canh me de phan (MealFood) tren ban an gian bep
+    bx_r, bz_r = 36.00, 8.15
+    FCov = B.new_group("FoodCover", origin=(bx_r, flr_y + 0.78, bz_r))
+    FCov.cyl("wood_lim", 0.335, 0.325, 0.025, (bx_r, flr_y + 0.792, bz_r), segs=18)
+    FCov.cyl("wood_warm", 0.325, 0.255, 0.11, (bx_r, flr_y + 0.86, bz_r), segs=18)
+    FCov.cyl("wood_warm", 0.255, 0.075, 0.09, (bx_r, flr_y + 0.96, bz_r), segs=18)
+    FCov.torus("wood_lim", 0.038, 0.009, (bx_r, flr_y + 1.015, bz_r), rot=(0.0, 0.0, math.pi * 0.5), major_segs=12, minor_segs=6)
+
+    MFood = B.new_group("MealFood", origin=(bx_r, flr_y + 0.78, bz_r))
+    MFood.ellipsoid("rice_white", (0.056, 0.028, 0.056), (bx_r - 0.10, flr_y + 0.842, bz_r + 0.08), segs=12, rings=6)   # com trang day bat
+    MFood.ellipsoid("braised_fish", (0.072, 0.020, 0.052), (bx_r + 0.09, flr_y + 0.816, bz_r + 0.06), segs=12, rings=6) # ca kho tieu
+    MFood.cyl("veg_soup", 0.078, 0.078, 0.015, (bx_r - 0.01, flr_y + 0.848, bz_r - 0.10), segs=14)                      # canh rau
+
+    # Bong den treo am ap cho ca 6 khu vuc
     for lx_b, ly_b, lz_b in [
-        (32.75, ver_y + 2.55, 0.0),     # den hien
-        (36.80, flr_y + 3.65, 0.0),     # den phong khach
-        (37.00, flr_y + 3.45, -4.65),   # den phong ngu
-        (36.40, flr_y + 3.15, 7.60),    # den gian bep
-        (39.55, flr_y + 2.68, 10.30),   # den nha ve sinh
+        (32.75, ver_y + 2.55, 0.0),      # den hien
+        (36.80, flr_y + 3.65, 0.0),      # den phong khach
+        (35.00, flr_y + 3.45, 4.30),     # den sanh phai truoc cua phong Hanh & bep
+        (37.60, flr_y + 3.45, -4.65),    # den phong ngu ba me
+        (39.10, flr_y + 3.35, 4.30),     # den phong ngu cua Hanh
+        (36.50, flr_y + 3.15, 8.20),     # den gian bep
+        (40.20, flr_y + 2.58, 11.05),    # den nha ve sinh
     ]:
         E.cyl("iron_gate", 0.008, 0.008, 0.36, (lx_b, ly_b + 0.19, lz_b), segs=6)
         E.cyl("iron_gate", 0.14, 0.04, 0.07, (lx_b, ly_b + 0.03, lz_b), segs=12)
         E.cyl("warm_bulb", 0.040, 0.030, 0.07, (lx_b, ly_b - 0.02, lz_b), segs=10)
 
     # -----------------------------------------------------------------
-    # G. NOI THAT CHI TIET 4 KHONG GIAN: PHONG KHACH - PHONG NGU - BEP - WC
+    # G. NOI THAT CHI TIET 5 KHONG GIAN TRONG NHA
     # -----------------------------------------------------------------
-    # === 1. GIAN PHONG KHACH & BAN THO GIA TIEN (Z = -2.4 .. +5.4) ===
-    ax = 39.45
+    # === 1. GIAN PHONG KHACH, SANH PHAI & BAN THO GIA TIEN ===
+    ax = 40.80
     E.box("wood_lim", (0.95, 0.09, 2.18), (ax, flr_y + 1.26, 0.0), tile=1.0)
     E.box("red_lacquer", (0.86, 0.28, 2.04), (ax, flr_y + 1.08, 0.0))
     E.box("gold_gilt", (0.89, 0.05, 2.08), (ax, flr_y + 0.94, 0.0))
@@ -500,7 +658,13 @@ def build_house_scene():
     for sx_a in (-0.38, 0.38):
         for sz_a in (-0.96, 0.96):
             E.box("wood_lim", (0.11, 1.24, 0.11), (ax + sx_a, flr_y + 0.62, sz_a))
-    E.box("wood_lim", (0.62, 0.56, 1.10), (ax - 0.05, flr_y + 0.28, 0.0), tile=0.9)
+    # Ban com cung 4 chan duoi gam ban tho
+    E.box("wood_lim", (0.66, 0.05, 1.16), (ax - 0.06, flr_y + 0.56, 0.0), tile=0.8)
+    E.box("red_lacquer", (0.60, 0.10, 1.08), (ax - 0.06, flr_y + 0.49, 0.0))
+    for sx_sa in (-0.27, 0.27):
+        for sz_sa in (-0.50, 0.50):
+            E.box("wood_lim", (0.065, 0.54, 0.065), (ax - 0.06 + sx_sa, flr_y + 0.27, sz_sa))
+    E.cyl("porcelain_blue", 0.15, 0.10, 0.04, (ax - 0.09, flr_y + 0.605, 0.0), segs=14)
     ay = flr_y + 1.31
     E.box("red_lacquer", (0.34, 0.16, 0.90), (ax + 0.22, ay + 0.08, 0.0))
     E.cyl("brass", 0.13, 0.16, 0.32, (ax + 0.20, ay + 0.32, 0.0), segs=14)
@@ -513,14 +677,16 @@ def build_house_scene():
     E.cyl("porcelain_blue", 0.095, 0.105, 0.15, (ax - 0.16, ay + 0.075, 0.0), segs=14)
     for iz in (-0.025, 0.0, 0.025):
         E.cyl("red_lacquer", 0.004, 0.004, 0.24, (ax - 0.16, ay + 0.24, iz), segs=6)
-    E.box("hoanh_phi", (0.08, 0.68, 1.95), (38.35, flr_y + 3.15, 0.0), rot=(0.0, 0.0, -0.14), tile=1.95)
-    E.box("gold_gilt", (0.10, 0.74, 2.02), (38.38, flr_y + 3.15, 0.0), rot=(0.0, 0.0, -0.14))
+    E.box("hoanh_phi", (0.08, 0.68, 1.95), (39.10, flr_y + 3.15, 0.0), rot=(0.0, 0.0, -0.14), tile=1.95)
+    E.box("gold_gilt", (0.06, 0.74, 2.02), (39.14, flr_y + 3.15, 0.0), rot=(0.0, 0.0, -0.14))
     for side in (-1.0, 1.0):
-        E.box("red_lacquer", (0.06, 2.15, 0.28), (38.24, flr_y + 2.05, side * 2.40))
-        E.box("gold_gilt", (0.05, 2.21, 0.32), (38.26, flr_y + 2.05, side * 2.40))
+        E.box("red_lacquer", (0.04, 2.08, 0.28), (41.68, flr_y + 2.02, side * 1.52))
+        E.box("gold_gilt", (0.03, 2.14, 0.32), (41.70, flr_y + 2.02, side * 1.52))
+    # To lich thang 12 treo phang tren mat vach phong khach (thong nhat Canh 1, khong xuyen sang phong ba me)
+    E.box("doc_calendar", (0.34, 0.44, 0.015), (35.82, flr_y + 1.68, -2.325), tile=0.44)
 
-    # Bo Truong Ky & Ban Tra Phong Khach (X = 36.25, Z = 0.0)
-    tk_x = 36.25
+    # Bo Truong Ky & Ban Tra Phong Khach (X = 36.40, Z = 0.0)
+    tk_x = 36.40
     E.box("wood_lim", (1.38, 0.06, 0.70), (tk_x, flr_y + 0.68, 0.0), tile=0.9)
     E.box("wood_carved", (1.28, 0.10, 0.60), (tk_x, flr_y + 0.60, 0.0), tile=0.8)
     for lx_t in (-0.61, 0.61):
@@ -541,68 +707,182 @@ def build_house_scene():
             for lz_b in (-0.22, 0.22):
                 E.box("wood_lim", (0.07, 0.45, 0.07), (tk_x + lx_b, flr_y + 0.225, gz_b + lz_b))
 
-    # Tu che go kham + Dong ho qua lac + Tranh go tu quy o khu phai Phong Khach (Z = +3.85)
-    E.box("wood_lim", (0.54, 0.84, 1.86), (39.72, flr_y + 0.73, 3.85), tile=1.0)
-    E.box("wood_carved", (0.58, 0.22, 1.82), (39.72, flr_y + 0.22, 3.85), tile=0.9)
-    for lz_tc in (-0.84, 0.84):
-        E.box("wood_lim", (0.10, 0.32, 0.10), (39.52, flr_y + 0.16, 3.85 + lz_tc))
-    E.cyl("porcelain_blue", 0.09, 0.12, 0.38, (39.72, flr_y + 1.34, 3.25), segs=12)
-    E.cyl("porcelain", 0.11, 0.07, 0.30, (39.72, flr_y + 1.30, 4.45), segs=12)
-    # Dong ho qua lac go treo phia tren tu che
-    E.box("wood_lim", (0.14, 0.78, 0.34), (40.22, flr_y + 2.22, 3.85))
-    E.cyl("porcelain", 0.11, 0.11, 0.03, (40.14, flr_y + 2.38, 3.85), rot=(0.0, 0.0, math.pi * 0.5), segs=14)
-    E.cyl("brass", 0.045, 0.045, 0.02, (40.15, flr_y + 2.02, 3.85), rot=(0.0, 0.0, math.pi * 0.5), segs=12)
-    # Bo 4 buc tranh go Tu Quy treo tren vach ngan phong ngu (nhin tu phong khach)
-    for idx_q, x_pic in enumerate([36.3, 37.2, 38.1, 39.0]):
-        E.box("wood_lim", (0.38, 0.96, 0.04), (x_pic, flr_y + 1.88, -2.33))
-        E.box("gold_gilt", (0.28, 0.82, 0.05), (x_pic, flr_y + 1.88, -2.32))
+    # Tu che go kham 4 chan + Dong ho qua lac dat sat vach Z = +2.40 (X = 39.05, Z = +2.06, quay mat -Z ve truong ky)
+    tc_x, tc_z = 39.05, 2.06
+    E.box("wood_lim", (1.86, 0.84, 0.54), (tc_x, flr_y + 0.74, tc_z), tile=1.0)
+    E.box("wood_lim", (1.92, 0.05, 0.58), (tc_x, flr_y + 1.17, tc_z), tile=1.0)
+    E.box("wood_carved", (1.82, 0.18, 0.57), (tc_x, flr_y + 0.25, tc_z), tile=0.9)
+    for lx_tc in (-0.84, 0.84):
+        for sz_tc in (-0.22, 0.22):
+            E.box("wood_lim", (0.09, 0.32, 0.09), (tc_x + lx_tc, flr_y + 0.16, tc_z + sz_tc))
+    for dx_tc in (-0.54, 0.0, 0.54):
+        E.box("wood_carved", (0.48, 0.64, 0.03), (tc_x + dx_tc, flr_y + 0.74, tc_z - 0.28), tile=0.7)
+        E.box("mirror_glass", (0.36, 0.48, 0.035), (tc_x + dx_tc, flr_y + 0.76, tc_z - 0.28))
+    E.cyl("porcelain_blue", 0.09, 0.12, 0.38, (tc_x - 0.58, flr_y + 1.38, tc_z), segs=12)
+    E.cyl("porcelain", 0.11, 0.07, 0.30, (tc_x + 0.58, flr_y + 1.34, tc_z), segs=12)
+    # Dong ho qua lac go treo tren vach Z = +2.40 phia tren tu che
+    E.box("wood_lim", (0.34, 0.78, 0.14), (tc_x, flr_y + 2.18, 2.28))
+    E.cyl("porcelain", 0.11, 0.11, 0.03, (tc_x, flr_y + 2.34, 2.20), rot=(math.pi * 0.5, 0.0, 0.0), segs=14)
+    E.cyl("brass", 0.045, 0.045, 0.02, (tc_x, flr_y + 1.98, 2.21), rot=(math.pi * 0.5, 0.0, 0.0), segs=12)
 
-    # === 2. PHONG NGU BANG GO (Gian trai Z = -6.85 .. -2.45, X = 33.7 .. 40.3) ===
-    # Giuong go cham lon (X = 38.25, Z = -5.25, kich thuoc 2.10 x 1.72 m)
-    bx_bed, bz_bed = 38.25, -5.25
+    # Bo 4 buc tranh go Tu Quy treo doi xung tren vach Z = -2.40
+    for x_pic in (36.4, 37.3, 38.2, 39.1):
+        E.box("wood_lim", (0.38, 0.96, 0.04), (x_pic, flr_y + 1.88, -2.33))
+        E.box("wood_carved", (0.30, 0.84, 0.05), (x_pic, flr_y + 1.88, -2.325), tile=0.6)
+        E.box("gold_gilt", (0.12, 0.54, 0.058), (x_pic, flr_y + 1.86, -2.32))
+
+    # Anh gia dinh dong khung treo tai sanh phai ngay canh cua phong Hanh (thong nhat Canh 1!)
+    E.box("wood_lim", (0.04, 0.46, 0.58), (36.47, flr_y + 1.66, 3.02))
+    E.quad_world("photo_family",
+                 (36.445, flr_y + 1.47, 2.77), (36.445, flr_y + 1.47, 3.27),
+                 (36.445, flr_y + 1.85, 3.27), (36.445, flr_y + 1.85, 2.77),
+                 (0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0))
+
+    # === 2. GIAN PHONG NGU CUA BA ME (Buong trai Z = -6.90 .. -2.40, X = 33.62 .. 41.80) ===
+    bx_bed, bz_bed = 39.45, -5.20
     E.box("wood_lim", (2.12, 0.18, 1.74), (bx_bed, flr_y + 0.36, bz_bed), tile=1.1)
-    E.box("wood_carved", (0.09, 1.05, 1.76), (bx_bed + 1.04, flr_y + 0.58, bz_bed), tile=0.9)  # dau giuong cham
-    E.box("wood_carved", (0.08, 0.66, 1.76), (bx_bed - 1.04, flr_y + 0.38, bz_bed), tile=0.9)  # duoi giuong
-    # 4 chan giuong + 4 coc man go thanh manh
+    E.box("wood_carved", (0.09, 1.08, 1.76), (bx_bed + 1.04, flr_y + 0.59, bz_bed), tile=0.9)
+    E.box("wood_carved", (0.08, 0.66, 1.76), (bx_bed - 1.04, flr_y + 0.38, bz_bed), tile=0.9)
     for sx_b in (-1.02, 1.02):
         for sz_b in (-0.83, 0.83):
-            E.box("wood_lim", (0.10, 1.85, 0.10), (bx_bed + sx_b, flr_y + 0.925, bz_bed + sz_b))
-    E.box("wood_lim", (2.10, 0.04, 0.04), (bx_bed, flr_y + 1.84, bz_bed - 0.83))
-    E.box("wood_lim", (2.10, 0.04, 0.04), (bx_bed, flr_y + 1.84, bz_bed + 0.83))
-    # Nem, chan gap & 2 goi
-    E.box("bed_sheet", (1.98, 0.14, 1.62), (bx_bed, flr_y + 0.50, bz_bed))
-    E.box("bed_quilt", (1.18, 0.07, 1.64), (bx_bed - 0.36, flr_y + 0.59, bz_bed))
+            E.box("wood_lim", (0.10, 1.86, 0.10), (bx_bed + sx_b, flr_y + 0.93, bz_bed + sz_b))
+    for sz_b in (-0.83, 0.83):
+        E.box("wood_lim", (2.10, 0.04, 0.04), (bx_bed, flr_y + 1.85, bz_bed + sz_b))
+    for sx_b in (-1.02, 1.02):
+        E.box("wood_lim", (0.04, 0.04, 1.70), (bx_bed + sx_b, flr_y + 1.85, bz_bed))
+    # Chieu coi + chan gap + 2 goi + doi dep cua ba duoi chan giuong
+    E.box("bed_mat", (1.98, 0.05, 1.64), (bx_bed, flr_y + 0.47, bz_bed), tile=1.6)
+    E.box("bed_quilt_tex", (0.95, 0.09, 1.58), (bx_bed - 0.45, flr_y + 0.53, bz_bed), tile=1.2)
     for pz_pil in (-0.42, 0.42):
-        E.ellipsoid("pillow_cloth", (0.20, 0.08, 0.32), (bx_bed + 0.70, flr_y + 0.62, bz_bed + pz_pil), segs=12, rings=8)
+        E.ellipsoid("pillow_cloth", (0.20, 0.08, 0.33), (bx_bed + 0.72, flr_y + 0.55, bz_bed + pz_pil), segs=12, rings=8)
+    for sz_sl in (-0.09, 0.09):
+        E.box("slipper_tex", (0.24, 0.03, 0.10), (bx_bed - 0.15, flr_y + 0.02, bz_bed + 1.02 + sz_sl), rot=(0.0, 0.12, 0.0), tile=0.3)
 
-    # Tu dau giuong + Den ngu am (X = 39.85, Z = -3.65)
-    E.box("wood_lim", (0.48, 0.62, 0.52), (39.85, flr_y + 0.31, -3.65), tile=0.8)
-    E.cyl("wood_carved", 0.08, 0.05, 0.18, (39.85, flr_y + 0.71, -3.65), segs=10)
-    E.cyl("warm_bulb", 0.14, 0.09, 0.18, (39.85, flr_y + 0.88, -3.65), segs=12)
+    # Tu dau giuong cua Ba Me + Den ngu + Phich nuoc do Rang Dong + Khay thuoc cua Ba (X = 41.20, Z = -3.45)
+    nt_x, nt_z = 41.20, -3.45
+    E.box("wood_lim", (0.52, 0.56, 0.62), (nt_x, flr_y + 0.36, nt_z), tile=0.8)
+    E.box("wood_carved", (0.54, 0.22, 0.52), (nt_x - 0.01, flr_y + 0.42, nt_z), tile=0.6)
+    for sx_nt in (-0.22, 0.22):
+        for sz_nt in (-0.26, 0.26):
+            E.box("wood_lim", (0.06, 0.12, 0.06), (nt_x + sx_nt, flr_y + 0.06, nt_z + sz_nt))
+    E.cyl("wood_carved", 0.07, 0.045, 0.16, (nt_x + 0.05, flr_y + 0.72, nt_z - 0.16), segs=10)
+    E.cyl("warm_bulb", 0.13, 0.085, 0.16, (nt_x + 0.05, flr_y + 0.87, nt_z - 0.16), segs=12)
+    # Phich nuoc nong vo do nap trang + khay thuoc & ly su
+    E.cyl("red_lacquer", 0.068, 0.068, 0.28, (nt_x + 0.08, flr_y + 0.78, nt_z + 0.16), segs=14)
+    E.cyl("porcelain", 0.055, 0.062, 0.07, (nt_x + 0.08, flr_y + 0.95, nt_z + 0.16), segs=12)
+    E.box("porcelain", (0.04, 0.15, 0.025), (nt_x + 0.08, flr_y + 0.79, nt_z + 0.24))
+    E.box("wood_carved", (0.20, 0.018, 0.22), (nt_x - 0.11, flr_y + 0.65, nt_z + 0.08))
+    E.cyl("porcelain", 0.030, 0.026, 0.075, (nt_x - 0.12, flr_y + 0.695, nt_z + 0.13), segs=10)
+    for m_dz, m_col in [(-0.02, "porcelain_blue"), (0.04, "porcelain")]:
+        E.cyl(m_col, 0.022, 0.022, 0.065, (nt_x - 0.11, flr_y + 0.69, nt_z + m_dz), segs=10)
+        E.cyl("red_lacquer", 0.018, 0.018, 0.016, (nt_x - 0.11, flr_y + 0.73, nt_z + m_dz), segs=10)
 
-    # Tu quan ao go 2 canh lon trong Phong Ngu (X = 34.35, Z = -5.55)
-    E.box("wood_lim", (0.64, 2.08, 1.56), (34.35, flr_y + 1.04, -5.55), tile=1.2)
-    E.box("wood_carved", (0.68, 1.82, 0.72), (34.35, flr_y + 1.06, -5.93), tile=0.9)
-    E.box("wood_carved", (0.68, 1.82, 0.72), (34.35, flr_y + 1.06, -5.17), tile=0.9)
-    E.box("brass", (0.70, 0.14, 0.08), (34.35, flr_y + 1.06, -5.55))
+    # Tu quan ao go lim 2 canh lon cua Ba Me (X = 34.35, Z = -5.55)
+    E.box("wood_lim", (0.64, 2.04, 1.56), (34.35, flr_y + 1.06, -5.55), tile=1.2)
+    E.box("wood_lim", (0.70, 0.08, 1.64), (34.36, flr_y + 2.11, -5.55), tile=1.0)
+    E.box("wood_lim", (0.68, 0.08, 1.60), (34.35, flr_y + 0.04, -5.55), tile=1.0)
+    E.box("wood_carved", (0.04, 1.80, 0.70), (34.68, flr_y + 1.08, -5.93), tile=0.9)
+    E.box("wood_carved", (0.04, 1.80, 0.70), (34.68, flr_y + 1.08, -5.17), tile=0.9)
+    for hz_w in (-5.62, -5.48):
+        E.box("brass", (0.03, 0.14, 0.03), (34.71, flr_y + 1.08, hz_w))
 
-    # Ban trang diem / ban viet go nho + guong soi duoi cua so hong phong ngu (X = 36.2, Z = -6.42)
-    E.box("wood_lim", (1.05, 0.05, 0.52), (36.20, flr_y + 0.74, -6.42), tile=0.9)
-    for lx_d in (-0.46, 0.46):
-        for lz_d in (-0.20, 0.20):
-            E.box("wood_lim", (0.055, 0.72, 0.055), (36.20 + lx_d, flr_y + 0.36, -6.42 + lz_d))
-    E.box("wood_lim", (0.42, 0.36, 0.36), (36.20, flr_y + 0.42, -5.78), tile=0.7)  # ghe dau go
+    # Ruong go cu khoa dong & Ban nho dat dai radio cu cua Ba duoi cua so hong (X = 37.10, Z = -6.32)
+    E.box("wood_lim", (0.86, 0.48, 0.50), (36.55, flr_y + 0.26, -6.35), tile=0.8)
+    E.box("wood_carved", (0.90, 0.07, 0.54), (36.55, flr_y + 0.52, -6.35), tile=0.8)
+    E.box("brass", (0.08, 0.10, 0.03), (36.55, flr_y + 0.46, -6.08))
+    # Dai radio cu dat tren ruong go
+    E.box("cast_iron", (0.26, 0.15, 0.10), (36.55, flr_y + 0.63, -6.34))
+    E.cyl("chrome_metal", 0.004, 0.003, 0.28, (36.66, flr_y + 0.78, -6.36), rot=(0.0, 0.0, -0.25), segs=6)
 
-    # === 3. GIAN BEP & PHONG AN BANG GO (Z = +5.45 .. +11.50, X = 33.7 .. 41.1) ===
-    # Ban an tron go + 4 ghe tua go + long ban & bat dua (X = 35.85, Z = +7.35)
-    bx_r, bz_r = 35.85, 7.35
-    E.cyl("wood_lim", 0.68, 0.68, 0.06, (bx_r, flr_y + 0.74, bz_r), segs=20, tile=1.1)
+    # === 3. GIAN PHONG NGU CUA MINH - HANH (Buong phai sau Z = +2.40 .. +6.20, X = 36.55 .. 41.80) ===
+    # Giuong go cua Hanh ke sat vach phai Z = +5.46 (X = 39.65, kich thuoc 1.98 x 1.24 m)
+    hx_bed, hz_bed = 39.65, 5.46
+    E.box("wood_warm", (1.98, 0.16, 1.24), (hx_bed, flr_y + 0.35, hz_bed), tile=1.0)
+    E.box("wood_carved", (0.08, 0.92, 1.26), (hx_bed + 0.98, flr_y + 0.52, hz_bed), tile=0.8)  # dau giuong
+    E.box("wood_carved", (0.07, 0.56, 1.26), (hx_bed - 0.98, flr_y + 0.34, hz_bed), tile=0.8)  # duoi giuong
+    for sx_hb in (-0.95, 0.95):
+        for sz_hb in (-0.58, 0.58):
+            E.box("wood_lim", (0.085, 0.56, 0.085), (hx_bed + sx_hb, flr_y + 0.28, hz_bed + sz_hb))
+    E.box("bed_mat", (1.86, 0.05, 1.16), (hx_bed, flr_y + 0.45, hz_bed), tile=1.4)
+    E.box("bed_sheet", (1.84, 0.06, 1.14), (hx_bed, flr_y + 0.49, hz_bed))
+    E.box("bed_quilt_tex", (0.92, 0.08, 1.12), (hx_bed - 0.40, flr_y + 0.54, hz_bed), tile=1.1)
+    E.ellipsoid("pillow_cloth", (0.20, 0.08, 0.34), (hx_bed + 0.66, flr_y + 0.56, hz_bed), segs=12, rings=8)
+    for sx_sl in (-0.09, 0.09):
+        E.box("slipper_tex", (0.10, 0.03, 0.23), (hx_bed + 0.15 + sx_sl, flr_y + 0.02, hz_bed - 0.78), tile=0.3)
+
+    # Tu dau giuong & den ngu am ap trong phong Hanh (X = 41.25, Z = +5.65)
+    E.box("wood_warm", (0.46, 0.52, 0.48), (41.25, flr_y + 0.34, 5.65), tile=0.8)
+    for sx_hn in (-0.19, 0.19):
+        for sz_hn in (-0.20, 0.20):
+            E.box("wood_lim", (0.055, 0.12, 0.055), (41.25 + sx_hn, flr_y + 0.06, 5.65 + sz_hn))
+    E.cyl("wood_carved", 0.065, 0.045, 0.16, (41.25, flr_y + 0.68, 5.65), segs=10)
+    E.cyl("warm_bulb", 0.12, 0.08, 0.16, (41.25, flr_y + 0.83, 5.65), segs=12)
+
+    # Tu quan ao go 2 canh cua Hanh (X = 37.55, Z = +2.78, sat vach Z = +2.40)
+    E.box("wood_warm", (1.24, 1.92, 0.54), (37.55, flr_y + 1.00, 2.78), tile=1.1)
+    E.box("wood_lim", (1.30, 0.07, 0.58), (37.55, flr_y + 1.99, 2.78), tile=1.0)
+    E.box("wood_lim", (1.28, 0.08, 0.56), (37.55, flr_y + 0.04, 2.78), tile=1.0)
+    for dx_hw in (-0.30, 0.30):
+        E.box("wood_carved", (0.56, 1.72, 0.035), (37.55 + dx_hw, flr_y + 1.02, 3.06), tile=0.8)
+    for hx_hd in (-0.06, 0.06):
+        E.box("brass", (0.028, 0.13, 0.03), (37.55 + hx_hd, flr_y + 1.02, 3.09))
+    # Moc treo ao tren vach canh cua ra vao phong Hanh
+    E.box("wood_lim", (0.03, 0.07, 0.52), (36.63, flr_y + 1.62, 3.05))
+    E.box("cloth_shirt", (0.06, 0.52, 0.28), (36.66, flr_y + 1.34, 3.08), tile=0.6)
+
+    # Ke go thap nan thoang de Hanh cat hanh ly (X = 38.78, Z = +2.78, giua tu quan ao va ban hoc!)
+    lr_x, lr_z = 38.78, 2.78
+    for sx_lr in (-0.36, 0.36):
+        for sz_lr in (-0.19, 0.19):
+            E.box("wood_lim", (0.05, 0.32, 0.05), (lr_x + sx_lr, flr_y + 0.16, lr_z + sz_lr))
+    for sz_slat in np.linspace(-0.18, 0.18, 5):
+        E.box("wood_warm", (0.80, 0.03, 0.055), (lr_x, flr_y + 0.325, lr_z + float(sz_slat)), tile=0.7)
+
+    # Ban hoc cu & ke sach treo tuong cua Hanh (X = 40.35, Z = +2.76) + ghe tua go
+    dk_x, dk_z = 40.35, 2.76
+    E.box("wood_warm", (1.24, 0.05, 0.54), (dk_x, flr_y + 0.74, dk_z), tile=0.9)
+    E.box("wood_carved", (1.14, 0.11, 0.46), (dk_x, flr_y + 0.66, dk_z), tile=0.8)
+    for lx_d in (-0.55, 0.55):
+        for lz_d in (-0.22, 0.22):
+            E.box("wood_lim", (0.055, 0.72, 0.055), (dk_x + lx_d, flr_y + 0.36, dk_z + lz_d))
+    # Sach cu, ong dung but & guong de ban nho tren ban hoc Hanh
+    E.box("book_a", (0.20, 0.035, 0.26), (dk_x - 0.36, flr_y + 0.782, dk_z - 0.04), rot=(0.0, 0.08, 0.0), tile=0.3)
+    E.box("book_b", (0.19, 0.030, 0.25), (dk_x - 0.35, flr_y + 0.815, dk_z - 0.04), rot=(0.0, -0.05, 0.0), tile=0.3)
+    E.cyl("porcelain_blue", 0.038, 0.034, 0.10, (dk_x + 0.38, flr_y + 0.815, dk_z - 0.12), segs=10)
+    E.box("wood_lim", (0.22, 0.28, 0.025), (dk_x + 0.12, flr_y + 0.91, dk_z - 0.16), rot=(-0.16, 0.0, 0.0))
+    E.box("mirror_glass", (0.18, 0.24, 0.028), (dk_x + 0.12, flr_y + 0.91, dk_z - 0.158), rot=(-0.16, 0.0, 0.0))
+    # Ke sach go treo tuong phia tren ban hoc Hanh
+    E.box("wood_lim", (1.16, 0.035, 0.24), (dk_x, flr_y + 1.44, 2.59), tile=0.9)
+    E.box("wood_lim", (0.035, 0.24, 0.23), (dk_x - 0.56, flr_y + 1.56, 2.59))
+    E.box("wood_lim", (0.035, 0.24, 0.23), (dk_x + 0.56, flr_y + 1.56, 2.59))
+    for bi, bx_bk in enumerate(np.linspace(dk_x - 0.48, dk_x + 0.12, 9)):
+        mbk = "book_a" if bi % 2 == 0 else "book_b"
+        bh_k = 0.20 + (bi % 3) * 0.025
+        E.box(mbk, (0.042, bh_k, 0.18), (float(bx_bk), flr_y + 1.46 + bh_k * 0.5, 2.58), tile=0.25)
+    # Ghe hoc go 4 chan co tua lung
+    ch_z = 3.32
+    E.box("wood_lim", (0.42, 0.045, 0.40), (dk_x, flr_y + 0.44, ch_z), tile=0.7)
+    E.box("wood_carved", (0.40, 0.42, 0.04), (dk_x, flr_y + 0.67, ch_z + 0.18), tile=0.7)
+    for lx_s in (-0.17, 0.17):
+        for lz_s in (-0.16, 0.16):
+            E.box("wood_lim", (0.045, 0.42, 0.045), (dk_x + lx_s, flr_y + 0.21, ch_z + lz_s))
+
+    # === 4. GIAN BEP & PHONG AN BANG GO (Z = +6.20 .. +12.30, X = 33.62 .. 41.80) ===
+    # Ban an tron go + 4 ghe tua go + mam dong bay bat com, dia ca kho, to canh & doi dua (X = 36.00, Z = +8.15)
+    E.cyl("wood_lim", 0.70, 0.70, 0.06, (bx_r, flr_y + 0.74, bz_r), segs=22, tile=1.1)
     E.cyl("wood_lim", 0.11, 0.14, 0.68, (bx_r, flr_y + 0.38, bz_r), segs=14)
-    E.cyl("wood_lim", 0.38, 0.42, 0.06, (bx_r, flr_y + 0.04, bz_r), segs=14)
-    E.ellipsoid("wood_warm", (0.28, 0.18, 0.28), (bx_r, flr_y + 0.82, bz_r), segs=14, rings=8)  # long ban may tre
+    E.cyl("wood_lim", 0.38, 0.42, 0.06, (bx_r, flr_y + 0.03, bz_r), segs=14)
+    # Mam dong & bat dia su ben duoi long ban (luon hien huu khi mo long ban ra!)
+    E.cyl("brass", 0.34, 0.32, 0.018, (bx_r, flr_y + 0.778, bz_r), segs=18)
+    # Bat com su + Dia su + To canh su + Doi dua tre
+    E.cyl("porcelain", 0.040, 0.064, 0.055, (bx_r - 0.10, flr_y + 0.815, bz_r + 0.08), segs=14)
+    E.cyl("porcelain", 0.085, 0.098, 0.022, (bx_r + 0.09, flr_y + 0.798, bz_r + 0.06), segs=14)
+    E.cyl("porcelain_blue", 0.058, 0.086, 0.065, (bx_r - 0.01, flr_y + 0.820, bz_r - 0.10), segs=14)
+    for dz_cp in (0.175, 0.192):
+        E.limb("wood_warm", (bx_r - 0.13, flr_y + 0.793, bz_r + dz_cp), (bx_r + 0.11, flr_y + 0.793, bz_r + dz_cp), 0.004, 0.003, segs=6)
     for ca_i in range(4):
-        ang_c = ca_i * math.pi * 0.5 + 0.35
-        cx_ch, cz_ch = bx_r + 0.92 * math.cos(ang_c), bz_r + 0.92 * math.sin(ang_c)
+        ang_c = ca_i * math.pi * 0.5 + 0.38
+        cx_ch, cz_ch = bx_r + 0.94 * math.cos(ang_c), bz_r + 0.94 * math.sin(ang_c)
         E.box("wood_lim", (0.42, 0.045, 0.42), (cx_ch, flr_y + 0.45, cz_ch), rot=(0.0, -ang_c, 0.0))
         E.box("wood_carved", (0.045, 0.46, 0.40), (cx_ch + 0.18 * math.cos(ang_c), flr_y + 0.70, cz_ch + 0.18 * math.sin(ang_c)), rot=(0.0, -ang_c, 0.0))
         for sx_c in (-0.17, 0.17):
@@ -611,49 +891,95 @@ def build_house_scene():
                 lz_w = cz_ch + sx_c * math.sin(ang_c) + sz_c * math.cos(ang_c)
                 E.box("wood_lim", (0.045, 0.44, 0.045), (lx_w, flr_y + 0.22, lz_w))
 
-    # Be bep go mat gach do + Bep nau, noi gang, am đun nuoc, thot go (doc vach hau gian bep X = 40.45, Z = 6.0 .. 8.85)
-    E.box("wood_warm", (0.92, 0.82, 2.85), (40.55, flr_y + 0.41, 7.42), tile=1.2)
-    E.box("courtyard_tile", (0.98, 0.06, 2.90), (40.55, flr_y + 0.84, 7.42), tile=0.9)
-    # Bep kieng / bep nau co than hong am + Noi gang + Am nuoc inox
-    E.box("brick_wall", (0.58, 0.22, 0.86), (40.52, flr_y + 0.96, 6.75), tile=0.7)
-    E.cyl("ember_glow", 0.12, 0.12, 0.04, (40.48, flr_y + 1.07, 6.55), segs=10)
-    E.cyl("cast_iron", 0.17, 0.15, 0.20, (40.48, flr_y + 1.18, 6.55), segs=14)       # noi gang
-    E.cyl("cast_iron", 0.18, 0.04, 0.04, (40.48, flr_y + 1.30, 6.55), segs=14)       # vung noi
-    E.cyl("chrome_metal", 0.12, 0.10, 0.16, (40.48, flr_y + 1.15, 7.00), segs=12)    # am dun nuoc
-    E.cyl("wood_warm", 0.16, 0.16, 0.04, (40.45, flr_y + 0.89, 7.75), segs=14)       # thot go tron
-    for jz in (8.20, 8.42, 8.64):
-        E.cyl("porcelain", 0.045, 0.045, 0.13, (40.62, flr_y + 0.93, jz), segs=10)   # hu gia vi su
+    # Be bep go mat gach do + Bep lo gach chu U co than hong + kieng sat + Noi gang + Am inox (X = 41.15, Z = 6.55 .. 9.55)
+    st_x = 41.15
+    E.box("wood_warm", (0.92, 0.82, 2.92), (st_x, flr_y + 0.41, 8.05), tile=1.2)
+    E.box("courtyard_tile", (0.98, 0.06, 2.98), (st_x, flr_y + 0.84, 8.05), tile=0.9)
+    E.box("brick_wall", (0.10, 0.22, 0.92), (st_x + 0.25, flr_y + 0.98, 7.38), tile=0.6)
+    for bz_w in (6.95, 7.38, 7.81):
+        E.box("brick_wall", (0.58, 0.22, 0.08), (st_x - 0.03, flr_y + 0.98, bz_w), tile=0.6)
+    for bz_f in (7.16, 7.60):
+        E.cyl("ember_glow", 0.13, 0.14, 0.035, (st_x - 0.07, flr_y + 0.89, bz_f), segs=12)
+        E.limb("wood_lim", (st_x - 0.37, flr_y + 0.89, bz_f - 0.04), (st_x - 0.03, flr_y + 0.90, bz_f + 0.03), 0.022, 0.018, segs=8)
+        E.torus("cast_iron", 0.135, 0.012, (st_x - 0.07, flr_y + 1.095, bz_f), major_segs=14, minor_segs=6)
+    E.cyl("cast_iron", 0.155, 0.145, 0.18, (st_x - 0.07, flr_y + 1.19, 7.16), segs=16)
+    E.cyl("cast_iron", 0.17, 0.05, 0.035, (st_x - 0.07, flr_y + 1.295, 7.16), segs=16)
+    E.cyl("wood_lim", 0.024, 0.020, 0.03, (st_x - 0.07, flr_y + 1.32, 7.16), segs=10)
+    for sz_h in (-0.165, 0.165):
+        E.box("cast_iron", (0.04, 0.02, 0.05), (st_x - 0.07, flr_y + 1.24, 7.16 + sz_h))
+    E.cyl("chrome_metal", 0.125, 0.105, 0.15, (st_x - 0.07, flr_y + 1.175, 7.60), segs=14)
+    E.cyl("chrome_metal", 0.075, 0.075, 0.02, (st_x - 0.07, flr_y + 1.255, 7.60), segs=12)
+    E.cyl("cast_iron", 0.018, 0.018, 0.025, (st_x - 0.07, flr_y + 1.275, 7.60), segs=8)
+    E.limb("chrome_metal", (st_x - 0.17, flr_y + 1.15, 7.60), (st_x - 0.25, flr_y + 1.25, 7.60), 0.018, 0.012, segs=8)
+    E.torus("cast_iron", 0.085, 0.010, (st_x - 0.07, flr_y + 1.27, 7.60), rot=(math.pi * 0.5, 0.0, 0.0), major_segs=12, minor_segs=6)
+    E.cyl("wood_warm", 0.16, 0.16, 0.04, (st_x - 0.10, flr_y + 0.89, 8.38), segs=16)
+    for jz in (8.82, 9.04, 9.26):
+        E.cyl("porcelain", 0.046, 0.046, 0.13, (st_x + 0.03, flr_y + 0.935, jz), segs=12)
+        E.cyl("wood_lim", 0.049, 0.044, 0.022, (st_x + 0.03, flr_y + 1.01, jz), segs=12)
 
-    # Chan bat go truyen thong (X = 34.25, Z = +9.45) + Chum nuoc gom (X = 34.35, Z = +10.90)
-    E.box("wood_warm", (0.56, 1.58, 1.48), (34.25, flr_y + 0.79, 9.45), tile=1.1)
-    E.box("wood_lim", (0.60, 0.06, 1.54), (34.25, flr_y + 0.86, 9.45))
-    E.box("wood_lim", (0.60, 0.06, 1.54), (34.25, flr_y + 1.58, 9.45))
-    # Chong bat su trang trong chan bat
-    for bz_st in (9.05, 9.35, 9.65):
-        E.cyl("porcelain", 0.07, 0.09, 0.14, (34.30, flr_y + 0.96, bz_st), segs=10)
-    E.ellipsoid("red_lacquer", (0.34, 0.44, 0.34), (34.35, flr_y + 0.44, 10.92), segs=14, rings=10)
-    E.cyl("wood_warm", 0.24, 0.24, 0.04, (34.35, flr_y + 0.88, 10.92), segs=12)
+    # Chan bat go song con tien & Chum nuoc gom (X = 34.25, Z = +10.25)
+    cb_x, cb_z = 34.25, 10.15
+    for sx_cb in (-0.25, 0.25):
+        for sz_cb in (-0.71, 0.71):
+            E.box("wood_lim", (0.06, 1.60, 0.06), (cb_x + sx_cb, flr_y + 0.80, cb_z + sz_cb))
+    E.box("wood_warm", (0.50, 0.70, 1.40), (cb_x - 0.02, flr_y + 0.47, cb_z), tile=1.0)
+    for sz_cd in (-0.34, 0.34):
+        E.box("wood_carved", (0.03, 0.62, 0.64), (cb_x + 0.24, flr_y + 0.47, cb_z + sz_cd), tile=0.7)
+    for sy_sh in (0.84, 1.22, 1.58):
+        E.box("wood_lim", (0.56, 0.045, 1.48), (cb_x, flr_y + sy_sh, cb_z), tile=0.9)
+    for bz_sp in np.linspace(cb_z - 0.62, cb_z + 0.62, 9):
+        E.cyl("wood_carved", 0.012, 0.012, 0.72, (cb_x - 0.24, flr_y + 1.21, float(bz_sp)), segs=6)
+    for sz_side in (-0.71, 0.71):
+        for bx_sp in np.linspace(cb_x - 0.16, cb_x + 0.16, 4):
+            E.cyl("wood_carved", 0.012, 0.012, 0.72, (float(bx_sp), flr_y + 1.21, cb_z + sz_side), segs=6)
+    for bz_st in (cb_z - 0.46, cb_z - 0.16, cb_z + 0.14, cb_z + 0.44):
+        E.cyl("porcelain", 0.055, 0.082, 0.11, (cb_x + 0.04, flr_y + 0.92, bz_st), segs=12)
+        E.cyl("porcelain_blue", 0.084, 0.086, 0.018, (cb_x + 0.04, flr_y + 0.985, bz_st), segs=12)
+    for bz_pl in (cb_z - 0.38, cb_z - 0.05, cb_z + 0.28):
+        E.cyl("porcelain", 0.095, 0.105, 0.045, (cb_x + 0.03, flr_y + 1.27, bz_pl), segs=12)
+    E.ellipsoid("red_lacquer", (0.34, 0.44, 0.34), (34.35, flr_y + 0.44, 11.62), segs=14, rings=10)
+    E.cyl("wood_warm", 0.24, 0.24, 0.04, (34.35, flr_y + 0.88, 11.62), segs=12)
 
-    # === 4. NHA VE SINH BANG GO KHEP KIN (X = 38.20 .. 41.15, Z = +9.15 .. +11.52) ===
-    # Bon cau su trang (X = 40.55, Z = +10.95)
-    E.box("porcelain", (0.24, 0.42, 0.40), (40.88, flr_y + 0.62, 10.95))             # ket nuoc su
-    E.cyl("porcelain", 0.19, 0.22, 0.40, (40.52, flr_y + 0.20, 10.95), segs=14)      # be ngoi su
-    E.ellipsoid("porcelain", (0.25, 0.05, 0.21), (40.50, flr_y + 0.41, 10.95), segs=14, rings=6)
+    # === 5. NHA VE SINH BANG GO KHEP KIN (X = 38.75 .. 41.80, Z = +9.80 .. +12.30) ===
+    # Bon cau su trang (X = 41.15, Z = +11.65)
+    E.box("porcelain", (0.24, 0.40, 0.40), (41.48, flr_y + 0.62, 11.65))
+    E.box("porcelain", (0.26, 0.04, 0.42), (41.48, flr_y + 0.83, 11.65))
+    E.cyl("chrome_metal", 0.024, 0.024, 0.02, (41.48, flr_y + 0.86, 11.65), segs=10)
+    E.cyl("porcelain", 0.17, 0.22, 0.40, (41.12, flr_y + 0.20, 11.65), segs=16)
+    E.ellipsoid("porcelain", (0.25, 0.055, 0.20), (41.10, flr_y + 0.41, 11.65), segs=16, rings=8)
 
-    # Bon rua mat su tren ke go + Voi inox + Guong soi khung go (X = 39.45, Z = +11.18)
-    E.box("wood_lim", (0.76, 0.78, 0.48), (39.40, flr_y + 0.39, 11.22), tile=0.8)
-    E.box("porcelain", (0.58, 0.12, 0.42), (39.40, flr_y + 0.82, 11.20))
-    E.cyl("chrome_metal", 0.018, 0.018, 0.16, (39.40, flr_y + 0.94, 11.36), segs=8)
-    # Guong soi khung go lim treo tren vach go
-    E.box("wood_lim", (0.64, 0.84, 0.04), (39.40, flr_y + 1.56, 11.48))
-    E.box("mirror_glass", (0.54, 0.74, 0.05), (39.40, flr_y + 1.56, 11.47))
+    # Bon rua mat su co long lom + Voi cong + Guong khung go (X = 39.95, Z = +11.92)
+    sx_b0, sz_b0 = 39.95, 11.92
+    E.box("wood_lim", (0.76, 0.78, 0.48), (sx_b0, flr_y + 0.39, sz_b0 + 0.02), tile=0.8)
+    for sc_z in (-0.18, 0.18):
+        E.box("wood_carved", (0.34, 0.64, 0.03), (sx_b0 + sc_z, flr_y + 0.39, sz_b0 - 0.23), tile=0.6)
+    E.box("porcelain", (0.58, 0.04, 0.42), (sx_b0, flr_y + 0.80, sz_b0))
+    E.box("porcelain", (0.58, 0.11, 0.055), (sx_b0, flr_y + 0.855, sz_b0 - 0.182))
+    E.box("porcelain", (0.58, 0.11, 0.075), (sx_b0, flr_y + 0.855, sz_b0 + 0.172))
+    E.box("porcelain", (0.055, 0.11, 0.30), (sx_b0 - 0.262, flr_y + 0.855, sz_b0))
+    E.box("porcelain", (0.055, 0.11, 0.30), (sx_b0 + 0.262, flr_y + 0.855, sz_b0))
+    E.cyl("chrome_metal", 0.025, 0.025, 0.01, (sx_b0, flr_y + 0.822, sz_b0 - 0.01), segs=10)
+    E.cyl("chrome_metal", 0.018, 0.018, 0.15, (sx_b0, flr_y + 0.96, sz_b0 + 0.16), segs=10)
+    E.limb("chrome_metal", (sx_b0, flr_y + 1.02, sz_b0 + 0.16), (sx_b0, flr_y + 1.00, sz_b0 + 0.05), 0.014, 0.012, segs=8)
+    E.box("wood_lim", (0.64, 0.84, 0.04), (sx_b0, flr_y + 1.56, 12.20))
+    E.box("mirror_glass", (0.54, 0.74, 0.05), (sx_b0, flr_y + 1.56, 12.19))
 
-    # Be nuoc tam nho op gach + voi nuoc + gao muc do + thanh treo khan (X = 40.55, Z = +9.62)
-    E.box("floor_wc", (0.82, 0.68, 0.78), (40.62, flr_y + 0.34, 9.62), tile=0.6)
-    E.cyl("chrome_metal", 0.02, 0.02, 0.18, (40.96, flr_y + 0.92, 9.62), rot=(0.0, 0.0, math.pi * 0.5), segs=8)
-    E.cyl("red_lacquer", 0.09, 0.11, 0.12, (40.42, flr_y + 0.74, 9.62), segs=10)     # gao nhua do
-    E.cyl("wood_lim", 0.016, 0.016, 0.65, (38.95, flr_y + 1.38, 9.20), rot=(0.0, 0.0, math.pi * 0.5), segs=8)
-    E.box("bed_sheet", (0.36, 0.48, 0.04), (38.95, flr_y + 1.15, 9.22))              # khan tam treo
+    # Be nuoc tam nho op gach co mat nuoc & gao do + khan treo (X = 41.22, Z = +10.32)
+    tx_w, tz_w = 41.22, 10.32
+    tw_x, tw_z, tw_h, tw_t = 0.82, 0.78, 0.68, 0.075
+    E.box("floor_wc", (tw_x, 0.06, tw_z), (tx_w, flr_y + 0.03, tz_w), tile=0.6)
+    E.box("floor_wc", (tw_x, tw_h, tw_t), (tx_w, flr_y + tw_h * 0.5, tz_w - (tw_z - tw_t) * 0.5), tile=0.6)
+    E.box("floor_wc", (tw_x, tw_h, tw_t), (tx_w, flr_y + tw_h * 0.5, tz_w + (tw_z - tw_t) * 0.5), tile=0.6)
+    E.box("floor_wc", (tw_t, tw_h, tw_z - 2 * tw_t), (tx_w - (tw_x - tw_t) * 0.5, flr_y + tw_h * 0.5, tz_w), tile=0.6)
+    E.box("floor_wc", (tw_t, tw_h, tw_z - 2 * tw_t), (tx_w + (tw_x - tw_t) * 0.5, flr_y + tw_h * 0.5, tz_w), tile=0.6)
+    E.box("paddy_water", (tw_x - 2 * tw_t + 0.01, 0.04, tw_z - 2 * tw_t + 0.01), (tx_w, flr_y + 0.53, tz_w))
+    E.cyl("chrome_metal", 0.02, 0.02, 0.18, (41.56, flr_y + 0.90, tz_w), rot=(0.0, 0.0, math.pi * 0.5), segs=8)
+    E.cyl("chrome_metal", 0.016, 0.014, 0.06, (41.48, flr_y + 0.87, tz_w), segs=8)
+    E.cyl("red_lacquer", 0.075, 0.095, 0.10, (tx_w - 0.10, flr_y + 0.58, tz_w - 0.02), segs=12, caps=False)
+    E.cyl("red_lacquer", 0.075, 0.075, 0.012, (tx_w - 0.10, flr_y + 0.535, tz_w - 0.02), segs=12)
+    E.box("red_lacquer", (0.12, 0.018, 0.026), (tx_w - 0.22, flr_y + 0.62, tz_w - 0.02), rot=(0.0, 0.0, 0.15))
+    E.cyl("wood_lim", 0.016, 0.016, 0.65, (39.55, flr_y + 1.38, 9.90), rot=(0.0, 0.0, math.pi * 0.5), segs=8)
+    E.box("cloth_towel", (0.36, 0.48, 0.04), (39.55, flr_y + 1.15, 9.92), tile=0.5)
 
     # --- Markers ---
     B.add_marker("MARK_PathStart", (0.2, 0.05, 0.0))
@@ -662,9 +988,10 @@ def build_house_scene():
     B.add_marker("MARK_Porch", (32.5, ver_y, 0.0))
     B.add_marker("MARK_DoorCenter", (33.62, flr_y, 0.0))
     B.add_marker("MARK_LivingRoom", (36.2, flr_y, 0.0))
-    B.add_marker("MARK_Bedroom", (36.8, flr_y, -4.6))
-    B.add_marker("MARK_Kitchen", (36.5, flr_y, 7.5))
-    B.add_marker("MARK_Bathroom", (39.3, flr_y, 10.2))
+    B.add_marker("MARK_ParentsRoom", (37.6, flr_y, -4.5))
+    B.add_marker("MARK_HanhRoom", (38.8, flr_y, 4.1))
+    B.add_marker("MARK_Kitchen", (36.0, flr_y, 8.2))
+    B.add_marker("MARK_Bathroom", (40.0, flr_y, 10.9))
 
     B.export(OUT_GLB)
 

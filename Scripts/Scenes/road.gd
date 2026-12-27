@@ -32,25 +32,45 @@ var house_model: Node3D
 var house_origin: Vector3 = Vector3.ZERO
 var house_door_l: Node3D
 var house_door_r: Node3D
-var bedroom_door: Node3D
+var door_latch: Node3D
+var parents_door: Node3D
+var hanh_door: Node3D
 var wc_door: Node3D
+var hanh_luggage: Node3D
+var food_cover: Node3D
+var meal_food: Node3D
 var house_door_col: StaticBody3D
-var bedroom_door_col: StaticBody3D
+var parents_door_col: StaticBody3D
+var hanh_door_col: StaticBody3D
 var wc_door_col: StaticBody3D
 var house_door_it: Interactable
-var bedroom_door_it: Interactable
+var parents_door_it: Interactable
+var hanh_door_it: Interactable
 var wc_door_it: Interactable
+var luggage_it: Interactable
+var dining_it: Interactable
+var hanh_bed_it: Interactable
+var ong_long_it: Interactable
 
-var _house_door_opened: bool = false
+var _house_door_state: String = "ajar" # ajar | open | closed_night | open_morning
 var _house_door_busy: bool = false
-var _bedroom_opened: bool = false
-var _bedroom_busy: bool = false
+var _parents_opened: bool = false
+var _parents_busy: bool = false
+var _hanh_opened: bool = false
+var _hanh_busy: bool = false
 var _wc_opened: bool = false
 var _wc_busy: bool = false
 var _entered_courtyard: bool = false
 var _entered_house: bool = false
+var _luggage_placed: bool = false
+var _mom_called: bool = false
+var _door_closed_night: bool = false
+var _ate_dinner: bool = false
+var _morning_5am: bool = false
+var _home_seq_busy: bool = false
 var _indoor_ducked: bool = false
 var _clock_t: float = 0.0
+var _dev_home: bool = false
 
 var ride_y: float = -12.0
 var speed: float = CRUISE
@@ -123,6 +143,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ridey="):
 			_dev_ride_y = float(a.substr(8))
+		elif a == "--home":
+			_dev_home = true
 	ride_y = mark_pos("RideStart").z * -1.0
 	speed = CRUISE
 	phase = "ride"
@@ -279,13 +301,22 @@ func _setup_house_estate() -> void:
 
 	house_door_l = house_model.get_node_or_null("DoorHouseL") as Node3D
 	house_door_r = house_model.get_node_or_null("DoorHouseR") as Node3D
-	bedroom_door = house_model.get_node_or_null("DoorBedroom") as Node3D
+	door_latch = house_model.get_node_or_null("DoorLatch") as Node3D
+	parents_door = house_model.get_node_or_null("DoorParents") as Node3D
+	hanh_door = house_model.get_node_or_null("DoorHanh") as Node3D
 	wc_door = house_model.get_node_or_null("DoorWC") as Node3D
+	hanh_luggage = house_model.get_node_or_null("HanhLuggage") as Node3D
+	food_cover = house_model.get_node_or_null("FoodCover") as Node3D
+	meal_food = house_model.get_node_or_null("MealFood") as Node3D
 	# Hai canh cua buc ban chinh khep ho, he anh den vang am tu gian phong khach hat ra tam cap
 	if house_door_l != null:
 		house_door_l.rotation.y = deg_to_rad(11.0)
 	if house_door_r != null:
 		house_door_r.rotation.y = -deg_to_rad(11.0)
+	if door_latch != null:
+		door_latch.visible = false
+	if hanh_luggage != null:
+		hanh_luggage.visible = false
 
 	# Dom dom bay tren hai canh ruong doc duong mon dan vao nha
 	fireflies_path = add_particles(
@@ -296,7 +327,7 @@ func _setup_house_estate() -> void:
 		0.068, true, Vector3(0, 1, 0), 180.0
 	)
 
-	# --- 1. Va cham mat dat: Duong be tong -> Duong dat -> San gach -> Hien -> Nha go 4 khu ---
+	# --- 1. Va cham mat dat: Duong be tong -> Duong dat -> San gach -> Hien -> Nha go 5 khong gian ---
 	_hcol(-2.2, -0.21, 0.0, 5.2, 0.50, 18.0)
 	_hcol(-4.4, 1.20, 0.0, 0.30, 2.60, 18.0)
 	_hcol(-2.2, 1.20, -8.8, 5.2, 2.60, 0.30)
@@ -311,142 +342,253 @@ func _setup_house_estate() -> void:
 	_hcol(12.1, 1.45, -1.36, 24.4, 2.40, 0.24)
 	_hcol(12.1, 1.45, 1.36, 24.4, 2.40, 0.24)
 
-	# Cong gach, tuong rao & san gach do mo rong (Z = -9.0 .. +12.6)
-	_hcol(28.2, 0.26, 1.8, 8.6, 0.52, 21.6)
+	# Cong gach, tuong rao & san gach do bao quanh (Z = -9.2 .. +13.6, X = 24.0 .. 43.2)
+	_hcol(28.0, 0.26, 2.2, 8.2, 0.52, 22.8)
+	_hcol(37.5, 0.26, -8.1, 11.4, 0.52, 2.2)
+	_hcol(37.5, 0.26, 12.95, 11.4, 0.52, 1.3)
 	_hcol(24.2, 1.75, -1.62, 0.66, 2.50, 0.66)
 	_hcol(24.2, 1.75, 1.62, 0.66, 2.50, 0.66)
-	_hcol(24.2, 1.60, -5.48, 0.36, 2.20, 7.15)
-	_hcol(24.2, 1.60, 7.28, 0.36, 2.20, 10.75)
-	_hcol(33.2, 1.65, -9.0, 18.2, 2.30, 0.36)
-	_hcol(33.2, 1.65, 12.6, 18.2, 2.30, 0.36)
-	_hcol(42.2, 1.65, 1.8, 0.36, 2.30, 21.8)
-	_hcol(30.4, 1.25, 10.8, 1.65, 1.60, 2.05)
+	_hcol(24.2, 1.60, -5.55, 0.36, 2.20, 7.35)
+	_hcol(24.2, 1.60, 7.75, 0.36, 2.20, 11.75)
+	_hcol(33.65, 1.65, -9.20, 19.1, 2.30, 0.36)
+	_hcol(33.65, 1.65, 13.60, 19.1, 2.30, 0.36)
+	_hcol(43.20, 1.65, 2.20, 0.36, 2.30, 23.0)
+	_hcol(30.4, 1.25, 11.5, 1.65, 1.60, 2.05)
 	for px_p in [25.6, 27.6, 29.6]:
-		_hcol(px_p, 1.60, -7.55, 0.90, 2.20, 0.90)
-		_hcol(px_p, 1.60, 10.85, 0.90, 2.20, 0.90)
+		_hcol(px_p, 1.60, -7.65, 0.90, 2.20, 0.90)
+		_hcol(px_p, 1.60, 11.65, 0.90, 2.20, 0.90)
 
-	# Bac tam cap & Hien nha go (Z = -7.0 .. +11.6)
+	# Bac tam cap & Hien nha go (Z = -7.0 .. +12.35)
 	_hramp_x(30.42, 0.52, 31.72, 0.97, 0.0, 4.75)
 	_hcol(31.10, 1.15, -2.52, 1.45, 1.20, 0.26)
 	_hcol(31.10, 1.15, 2.52, 1.45, 1.20, 0.26)
-	_hcol(32.66, 0.485, 2.30, 1.96, 0.97, 18.7)
+	_hcol(32.66, 0.485, 2.70, 1.96, 0.97, 19.35)
 	_hcol(31.95, 1.65, -4.66, 0.30, 1.60, 4.40)
-	_hcol(31.95, 1.65, 7.01, 0.30, 1.60, 9.05)
+	_hcol(31.95, 1.65, 7.34, 0.30, 1.60, 9.75)
 	_hcol(32.78, 2.30, -6.90, 1.75, 2.80, 0.24)
-	_hcol(32.78, 2.30, 11.58, 1.75, 2.80, 0.24)
+	_hcol(32.78, 2.30, 12.30, 1.75, 2.80, 0.24)
 
-	# Nen nha go (Phong Khach + Phong Ngu + Gian Bep + Nha Ve Sinh, y=1.00)
+	# Nen nha go (Phong Ba Me + Phong Khach + Phong Hanh + Gian Bep + Nha Ve Sinh, y=1.00)
 	_hramp_x(33.42, 0.97, 33.78, 1.00, 0.0, 2.65)
-	_hcol(37.41, 0.50, 2.30, 7.62, 1.00, 18.65)
+	_hcol(37.73, 0.50, 2.70, 8.26, 1.00, 19.32)
 
-	# Vach go bao quanh ngoai nha
-	_hcol(33.62, 2.60, -4.12, 0.26, 3.30, 5.64)   # mat tien ben trai cua chinh
-	_hcol(33.62, 2.60, 6.45, 0.26, 3.30, 10.30)   # mat tien ben phai cua chinh + bep
-	house_door_col = _hcol(33.62, 2.30, 0.0, 0.26, 2.60, 2.60)
-	_hcol(37.00, 2.70, -6.90, 6.85, 3.50, 0.26)   # vach hoi trai (phong ngu)
-	_hcol(37.40, 2.60, 11.58, 7.65, 3.20, 0.26)   # vach hoi phai (bep & WC)
-	_hcol(40.36, 2.70, -0.75, 0.26, 3.50, 12.35)  # vach hau nha chinh
-	_hcol(40.77, 2.60, 5.40, 0.90, 3.20, 0.26)    # goc noi sang vach hau bep
-	_hcol(41.18, 2.60, 8.50, 0.26, 3.20, 6.25)    # vach hau gian bep & WC
+	# Vach go bao quanh ngoai nha (X = 33.62 .. 41.80, Z = -6.90 .. +12.30)
+	_hcol(33.62, 2.60, -4.11, 0.24, 3.30, 5.58)    # mat tien ben trai cua chinh
+	_hcol(33.62, 2.60, 6.81, 0.24, 3.30, 10.98)    # mat tien ben phai cua chinh + sanh + bep
+	house_door_col = _hcol(33.62, 2.30, 0.0, 0.26, 2.60, 2.64)
+	_hcol(37.71, 2.70, -6.90, 8.22, 3.50, 0.24)    # vach hoi trai (phong ngu ba me)
+	_hcol(37.71, 2.60, 12.30, 8.22, 3.20, 0.24)    # vach hoi phai (gian bep & WC)
+	_hcol(41.80, 2.70, 2.70, 0.24, 3.50, 19.24)    # vach hau lien mach toan nha
 
-	# Vach ngan go Phong Ngu (Z = -2.40; cua tai X = 34.55 .. 35.50)
-	_hcol(34.08, 2.60, -2.40, 0.93, 3.20, 0.20)
-	_hcol(37.93, 2.60, -2.40, 4.86, 3.20, 0.20)
-	bedroom_door_col = _hcol(35.02, 2.10, -2.40, 0.94, 2.20, 0.22)
+	# 1) Vach ngan Phong Ngu Cua Ba Me (Z = -2.40; cua DoorParents tai X = 34.58 .. 35.50)
+	_hcol(34.10, 2.60, -2.40, 0.96, 3.20, 0.20)
+	_hcol(38.65, 2.60, -2.40, 6.30, 3.20, 0.20)
+	parents_door_col = _hcol(35.04, 2.08, -2.40, 0.94, 2.16, 0.22)
 
-	# Vach ngan go thong sang Gian Bep (Z = +5.40; vom cua mo rong tai X = 35.20 .. 37.30)
-	_hcol(34.41, 2.60, 5.40, 1.58, 3.20, 0.22)
-	_hcol(38.83, 2.60, 5.40, 3.06, 3.20, 0.22)
+	# 2) Vach ngan Phong Ngu Cua Hanh (Z = +2.40 tu X = 36.55..41.80; mat truoc X = 36.55, cua DoorHanh tai Z = 3.65..4.57)
+	_hcol(39.18, 2.60, 2.40, 5.26, 3.20, 0.20)
+	_hcol(36.55, 2.60, 3.02, 0.20, 3.20, 1.25)
+	_hcol(36.55, 2.60, 5.38, 0.20, 3.20, 1.63)
+	hanh_door_col = _hcol(36.55, 2.08, 4.11, 0.22, 2.16, 0.94)
 
-	# Vach go Nha Ve Sinh (X = 38.15..41.18, Z = +9.10..+11.58; cua tai X = 38.15, Z = 9.45..10.35)
-	_hcol(39.66, 2.40, 9.10, 3.04, 2.85, 0.18)
-	_hcol(38.15, 2.40, 9.27, 0.18, 2.85, 0.35)
-	_hcol(38.15, 2.40, 10.96, 0.18, 2.85, 1.24)
-	wc_door_col = _hcol(38.15, 2.05, 9.90, 0.20, 2.10, 0.90)
+	# 3) Vach ngan sang Gian Bep (Z = +6.20; vom cua mo rong tai X = 34.15 .. 35.95)
+	_hcol(33.89, 2.60, 6.20, 0.55, 3.20, 0.20)
+	_hcol(38.88, 2.60, 6.20, 5.86, 3.20, 0.20)
 
-	# Cot go chinh & Noi that trong 4 khu:
-	# 1) Phong Khach
-	_hcol(35.55, 2.60, 2.40, 0.38, 3.20, 0.38)
-	_hcol(38.45, 2.60, 2.40, 0.38, 3.20, 0.38)
-	_hcol(39.42, 1.85, 0.0, 1.12, 1.80, 2.24)     # ban tho gia tien
-	_hcol(36.25, 1.55, 0.0, 1.86, 1.10, 2.24)     # bo truong ky + ban tra
-	_hcol(39.72, 1.75, 3.85, 0.66, 1.50, 1.90)    # tu che & dong ho qua lac
-	# 2) Phong Ngu
-	_hcol(38.25, 1.50, -5.25, 2.14, 1.10, 1.76)   # giuong go cham
-	_hcol(39.85, 1.35, -3.65, 0.52, 0.80, 0.56)   # tu dau giuong
-	_hcol(34.35, 2.05, -5.55, 0.70, 2.10, 1.60)   # tu quan ao go
-	_hcol(36.20, 1.40, -6.25, 1.08, 0.85, 0.85)   # ban go nho
-	# 3) Gian Bep
-	_hcol(35.85, 1.55, 7.35, 1.92, 1.10, 1.92)    # ban an tron + 4 ghe go
-	_hcol(40.55, 1.45, 7.42, 1.00, 1.00, 2.90)    # be bep go & bep nau
-	_hcol(34.30, 1.75, 9.85, 0.68, 1.60, 2.45)    # chan bat go & chum nuoc
-	# 4) Nha Ve Sinh
-	_hcol(40.62, 1.40, 10.95, 0.72, 0.85, 0.48)   # bon cau su
-	_hcol(39.40, 1.45, 11.22, 0.80, 0.95, 0.54)   # bon rua mat & guong
-	_hcol(40.62, 1.35, 9.62, 0.84, 0.75, 0.80)    # be nuoc nho
+	# 4) Vach go Nha Ve Sinh (X = 38.75..41.80, Z = +9.80..+12.30; cua DoorWC tai X = 38.75, Z = 10.16..11.04)
+	_hcol(40.27, 2.40, 9.80, 3.06, 2.80, 0.18)
+	_hcol(38.75, 2.40, 9.98, 0.18, 2.80, 0.36)
+	_hcol(38.75, 2.40, 11.67, 0.18, 2.80, 1.26)
+	wc_door_col = _hcol(38.75, 2.05, 10.60, 0.20, 2.10, 0.90)
 
-	# --- 2. Anh sang dem am ap cho duong mon, san va ca 4 phong trong nha go ---
-	add_omni(hp(1.2, 4.8, -2.1), Color(0.95, 0.82, 0.58), 0.85, 14.0, false, 1.2)    # den dau duong mon
-	add_omni(hp(24.8, 2.9, 0.0), Color(1.0, 0.76, 0.45), 0.58, 10.5, false, 1.3)     # den cong san
+	# Cot go chinh & Noi that trong 5 khu:
+	# - Phong Khach & Gian Tho
+	_hcol(36.05, 2.60, -2.40, 0.36, 3.20, 0.36)
+	_hcol(39.15, 2.60, -2.40, 0.36, 3.20, 0.36)
+	_hcol(36.55, 2.60, 2.40, 0.36, 3.20, 0.36)
+	_hcol(39.15, 2.60, 2.40, 0.36, 3.20, 0.36)
+	_hcol(40.80, 1.85, 0.0, 1.05, 1.80, 2.22)      # ban tho gia tien
+	_hcol(36.40, 1.55, 0.0, 1.86, 1.10, 2.24)      # bo truong ky + ban tra
+	_hcol(39.05, 1.70, 2.06, 1.90, 1.40, 0.62)     # tu che & dong ho qua lac
+	# - Phong Ngu Cua Ba Me
+	_hcol(39.45, 1.50, -5.20, 2.14, 1.10, 1.76)    # giuong go cham cua ba me
+	_hcol(41.20, 1.40, -3.45, 0.56, 0.85, 0.64)    # tu dau giuong + phich nuoc & khay thuoc cua ba
+	_hcol(34.35, 2.05, -5.55, 0.70, 2.10, 1.60)    # tu quan ao go lim cua ba me
+	_hcol(36.55, 1.35, -6.35, 0.92, 0.75, 0.56)    # ruong go cu & dai radio
+	# - Phong Ngu Cua Hanh
+	_hcol(39.65, 1.45, 5.46, 2.00, 0.95, 1.26)     # giuong go cua Hanh
+	_hcol(41.25, 1.35, 5.65, 0.48, 0.75, 0.50)     # tu dau giuong & den ngu Hanh
+	_hcol(37.55, 2.00, 2.78, 1.30, 2.00, 0.58)     # tu quan ao cua Hanh
+	_hcol(38.78, 1.25, 2.78, 0.82, 0.55, 0.44)     # ke go de hanh ly
+	_hcol(40.35, 1.40, 2.95, 1.26, 0.85, 0.92)     # ban hoc + ghe go
+	# - Gian Bep & Phong An
+	_hcol(36.00, 1.55, 8.15, 1.88, 1.10, 1.88)     # ban an tron + 4 ghe + long ban
+	_hcol(41.15, 1.45, 8.05, 1.00, 1.00, 2.98)     # be bep gach do & lo cui
+	_hcol(34.28, 1.75, 10.55, 0.66, 1.60, 2.45)    # chan bat go & chum nuoc
+	# - Nha Ve Sinh
+	_hcol(41.22, 1.40, 11.65, 0.72, 0.85, 0.46)    # bon cau su
+	_hcol(39.95, 1.45, 11.92, 0.78, 0.95, 0.52)    # bon rua mat & guong
+	_hcol(41.22, 1.35, 10.32, 0.84, 0.72, 0.80)    # be nuoc nho
+
+	# --- 2. Anh sang dem am ap cho duong mon, san va ca 5 khong gian trong nha go ---
+	add_omni(hp(1.2, 4.8, -2.1), Color(0.95, 0.82, 0.58), 0.85, 14.0, false, 1.2)     # den dau duong mon
+	add_omni(hp(24.8, 2.9, 0.0), Color(1.0, 0.76, 0.45), 0.58, 10.5, false, 1.3)      # den cong san
 	add_omni(hp(32.75, 3.35, 0.0), Color(1.0, 0.76, 0.44), 1.35, 12.5, false, 1.25)   # den hien
-	add_omni(hp(36.8, 4.25, 0.4), Color(1.0, 0.78, 0.48), 1.75, 12.0, false, 1.15)    # den gian phong khach
-	add_omni(hp(39.1, 2.65, 0.0), Color(1.0, 0.34, 0.12), 0.55, 3.6, false, 1.4)     # 2 ngon den tho do
-	add_omni(hp(37.2, 3.55, -4.65), Color(1.0, 0.74, 0.42), 0.88, 7.8, false, 1.25)  # den phong ngu
-	add_omni(hp(39.85, 1.95, -3.65), Color(1.0, 0.66, 0.32), 0.45, 3.4, false, 1.4)  # den ngu dau giuong
-	add_omni(hp(36.5, 3.65, 7.60), Color(1.0, 0.77, 0.46), 1.15, 9.5, false, 1.2)    # den gian bep
-	add_omni(hp(40.35, 2.15, 6.55), Color(1.0, 0.38, 0.12), 0.42, 2.8, false, 1.5)   # anh than hong bep cui
-	add_omni(hp(39.45, 3.45, 10.30), Color(0.94, 0.92, 0.84), 0.78, 5.2, false, 1.2) # den nha ve sinh
+	add_omni(hp(36.8, 4.25, 0.0), Color(1.0, 0.78, 0.48), 1.75, 12.0, false, 1.15)    # den gian phong khach
+	add_omni(hp(35.0, 3.85, 4.30), Color(1.0, 0.77, 0.46), 0.85, 7.5, false, 1.2)     # den sanh phai truoc phong Hanh
+	add_omni(hp(40.45, 2.65, 0.0), Color(1.0, 0.34, 0.12), 0.55, 3.6, false, 1.4)     # 2 ngon den tho do
+	add_omni(hp(37.6, 3.55, -4.65), Color(1.0, 0.74, 0.42), 0.95, 8.4, false, 1.25)   # den phong ngu ba me
+	add_omni(hp(41.2, 1.95, -3.55), Color(1.0, 0.66, 0.32), 0.45, 3.4, false, 1.4)    # den ngu dau giuong ba me
+	add_omni(hp(39.1, 3.50, 4.30), Color(1.0, 0.76, 0.45), 1.05, 7.8, false, 1.2)     # den phong ngu cua Hanh
+	add_omni(hp(41.25, 1.90, 5.65), Color(1.0, 0.68, 0.36), 0.48, 3.4, false, 1.35)   # den ngu dau giuong Hanh
+	add_omni(hp(36.5, 3.65, 8.20), Color(1.0, 0.77, 0.46), 1.20, 9.8, false, 1.2)     # den gian bep
+	add_omni(hp(40.95, 2.15, 7.35), Color(1.0, 0.38, 0.12), 0.45, 2.8, false, 1.5)    # anh than hong bep cui
+	add_omni(hp(40.20, 3.45, 11.05), Color(0.94, 0.92, 0.84), 0.80, 5.4, false, 1.2)  # den nha ve sinh
 
-	# --- 3. Cac cua go va diem tuong tac trong 4 khu nha go ---
-	house_door_it = _hit_house("door_main", 33.55, 2.15, 0.0, 0.55, 2.35, 2.55, "Đẩy cửa bước vào phòng khách", _on_house_door)
-	bedroom_door_it = _hit_house("door_bed", 35.02, 2.05, -2.40, 0.96, 2.10, 0.48, "Mở cửa phòng ngủ", _on_bedroom_door)
-	wc_door_it = _hit_house("door_wc", 38.15, 2.02, 9.90, 0.48, 2.05, 0.92, "Mở cửa nhà vệ sinh", _on_wc_door)
+	# --- 3. Cac cua go va diem tuong tac trong 5 khong gian nha go ---
+	house_door_it = _hit_house("door_main", 33.58, 2.15, 0.0, 0.75, 2.35, 2.65, "Đẩy cửa bước vào nhà chính", _on_house_door)
+	parents_door_it = _hit_house("door_parents", 35.04, 2.05, -2.40, 0.98, 2.12, 0.48, "Mở cửa phòng ngủ của ba mẹ", _on_parents_door)
+	hanh_door_it = _hit_house("door_hanh", 36.55, 2.05, 4.11, 0.48, 2.12, 0.98, "Mở cửa phòng ngủ của mình", _on_hanh_door)
+	wc_door_it = _hit_house("door_wc", 38.75, 2.02, 10.60, 0.48, 2.05, 0.94, "Mở cửa nhà vệ sinh", _on_wc_door)
 
-	_hit_house("altar", 39.15, 2.30, 0.0, 1.15, 1.50, 2.15, "Quan sát bàn thờ gia tiên", func() -> void: await Game.talk(D.home_altar()))
-	_hit_house("truong_ky", 36.25, 1.65, 0.0, 1.85, 0.95, 2.20, "Quan sát bộ trường kỷ phòng khách", func() -> void: await Game.talk(D.home_truong_ky()))
-	_hit_house("tu_che", 39.65, 1.95, 3.85, 0.75, 1.45, 1.85, "Quan sát tủ chè & đồng hồ", func() -> void: await Game.talk(D.home_tu_che()))
-	_hit_house("bed", 38.25, 1.55, -5.25, 2.10, 0.95, 1.72, "Quan sát giường ngủ", func() -> void: await Game.talk(D.home_sap_gu()))
-	_hit_house("wardrobe", 34.45, 2.05, -5.55, 0.75, 1.95, 1.55, "Quan sát tủ quần áo gỗ", func() -> void: await Game.talk(D.home_wardrobe()))
-	_hit_house("dining", 35.85, 1.65, 7.35, 1.85, 0.95, 1.85, "Quan sát bàn ăn gian bếp", func() -> void: await Game.talk(D.home_dining()))
-	_hit_house("stove", 40.40, 1.85, 6.85, 0.95, 1.05, 1.65, "Quan sát bếp nấu", func() -> void: await Game.talk(D.home_stove()))
-	_hit_house("cupboard", 34.35, 1.85, 9.50, 0.75, 1.55, 1.55, "Quan sát chạn bát gỗ", func() -> void: await Game.talk(D.home_cupboard()))
-	_hit_house("wc_mirror", 39.40, 2.15, 11.25, 0.80, 1.25, 0.55, "Soi gương nhà vệ sinh", func() -> void: await Game.talk(D.home_wc_mirror()))
+	# Phong Khach & Sanh
+	_hit_house("altar", 40.55, 2.30, 0.0, 1.15, 1.50, 2.15, "Quan sát bàn thờ gia tiên", func() -> void: await Game.talk(D.home_altar()))
+	_hit_house("truong_ky", 36.40, 1.65, 0.0, 1.85, 0.95, 2.20, "Quan sát bộ trường kỷ phòng khách", func() -> void: await Game.talk(D.home_truong_ky()))
+	_hit_house("tu_che", 39.05, 1.95, 2.08, 1.85, 1.45, 0.72, "Quan sát tủ chè & đồng hồ quả lắc", func() -> void: await Game.talk(D.home_tu_che()))
+	_hit_house("family_photo", 36.45, 2.65, 3.02, 0.30, 0.60, 0.68, "Xem ảnh gia đình", func() -> void:
+		await Game.paper("Ảnh gia đình", ["res://Assets/Textures/doc_photo_family.png"], ["Tấm ảnh bốn người treo ngay cạnh cửa phòng ngủ của Hạnh."])
+	)
+
+	# Phong Ngu Cua Ba Me
+	_hit_house("parents_bed", 39.45, 1.55, -5.20, 2.10, 0.95, 1.72, "Quan sát giường ngủ của ba mẹ", func() -> void: await Game.talk(D.parents_bed()))
+	_hit_house("parents_meds", 41.20, 1.75, -3.45, 0.62, 0.75, 0.68, "Quan sát khay thuốc & phích nước của ba", func() -> void: await Game.talk(D.parents_nightstand()))
+	_hit_house("parents_wardrobe", 34.45, 2.05, -5.55, 0.75, 1.95, 1.55, "Quan sát tủ quần áo của ba mẹ", func() -> void: await Game.talk(D.parents_wardrobe()))
+	_hit_house("parents_chest", 36.55, 1.50, -6.35, 0.95, 0.75, 0.60, "Quan sát rương gỗ & đài radio cũ", func() -> void: await Game.talk(D.parents_chest()))
+
+	# Phong Ngu Cua Hanh (cat hanh ly + giuong ngu + ban hoc + tu do)
+	luggage_it = _hit_house("luggage", 38.78, 1.45, 2.82, 0.92, 0.85, 0.62, "Cất hành lý lên kệ gỗ", _on_put_luggage)
+	hanh_bed_it = _hit_house("hanh_bed", 39.65, 1.52, 5.46, 1.98, 0.92, 1.28, "Quan sát giường ngủ của mình", _on_hanh_bed)
+	_hit_house("hanh_desk", 40.35, 1.75, 2.78, 1.24, 1.05, 0.66, "Quan sát bàn học & kệ sách cũ", func() -> void: await Game.talk(D.hanh_desk()))
+	_hit_house("hanh_wardrobe", 37.55, 2.00, 2.82, 1.26, 1.92, 0.64, "Quan sát tủ quần áo của mình", func() -> void: await Game.talk(D.hanh_wardrobe()))
+
+	# Gian Bep & Nha Ve Sinh
+	dining_it = _hit_house("dining", 36.00, 1.72, 8.15, 1.85, 1.05, 1.85, "Quan sát mâm cơm dưới lồng bàn", _on_dining_table)
+	_hit_house("stove", 41.00, 1.85, 7.45, 0.95, 1.05, 1.75, "Quan sát bếp củi", func() -> void: await Game.talk(D.home_stove()))
+	_hit_house("cupboard", 34.35, 1.85, 10.15, 0.75, 1.55, 1.55, "Quan sát chạn bát gỗ", func() -> void: await Game.talk(D.home_cupboard()))
+	_hit_house("wc_mirror", 39.95, 2.15, 11.95, 0.80, 1.25, 0.55, "Soi gương nhà vệ sinh", func() -> void: await Game.talk(D.home_wc_mirror()))
+
+	# Diem len xe bac Long sang som 5h (chi kich hoat sau khi ngu day)
+	ong_long_it = _hit_house("ong_long_bike", -1.45, 1.25, 0.40, 1.80, 2.10, 2.40, "", _on_depart_with_ong_long)
+	ong_long_it.enabled = false
 
 
 func _on_house_door() -> void:
-	if _house_door_opened or _house_door_busy:
+	if _house_door_busy or _home_seq_busy:
 		return
-	_house_door_busy = true
-	_house_door_opened = true
-	house_door_it.enabled = false
-	house_door_it.prompt = ""
-	if house_door_col != null:
-		house_door_col.collision_layer = 0
-	Audio.play("door_creak", -4.5, 0.88)
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	if house_door_l != null:
-		tw.tween_property(house_door_l, "rotation:y", deg_to_rad(84.0), 1.05)
-	if house_door_r != null:
-		tw.tween_property(house_door_r, "rotation:y", -deg_to_rad(84.0), 1.05)
-	await tw.finished
-	_house_door_busy = false
-
-
-func _on_bedroom_door() -> void:
-	if _bedroom_opened or _bedroom_busy:
-		return
-	_bedroom_busy = true
-	_bedroom_opened = true
-	bedroom_door_it.enabled = false
-	bedroom_door_it.prompt = ""
-	if bedroom_door_col != null:
-		bedroom_door_col.collision_layer = 0
-	Audio.play("door_creak", -6.0, 1.02)
-	if bedroom_door != null:
-		var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tw.tween_property(bedroom_door, "rotation:y", deg_to_rad(84.0), 0.82)
+	if _house_door_state == "ajar":
+		_house_door_busy = true
+		_house_door_state = "open"
+		house_door_it.enabled = false
+		house_door_it.prompt = ""
+		if house_door_col != null:
+			house_door_col.collision_layer = 0
+		if door_latch != null:
+			door_latch.visible = false
+		Audio.play("door_creak", -4.5, 0.88)
+		var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		if house_door_l != null:
+			tw.tween_property(house_door_l, "rotation:y", deg_to_rad(84.0), 1.0)
+		if house_door_r != null:
+			tw.tween_property(house_door_r, "rotation:y", -deg_to_rad(84.0), 1.0)
 		await tw.finished
-	_bedroom_busy = false
+		_house_door_busy = false
+		return
+
+	if _house_door_state == "open" and _mom_called and not _door_closed_night:
+		_house_door_busy = true
+		_house_door_state = "closed_night"
+		_door_closed_night = true
+		house_door_it.enabled = false
+		house_door_it.prompt = ""
+		var p: Player = Game.player
+		# Neu nguoi choi dung sat mep ngoai hien khi bam dong cua thi lui nhe 1 buoc vao trong nha
+		if p != null and (p.global_position.x - house_origin.x) < 34.45:
+			p.set_mode("locked")
+			var safe_in := Vector3(house_origin.x + 34.55, p.global_position.y, clampf(p.global_position.z, house_origin.z - 0.85, house_origin.z + 0.85))
+			var tw_in := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+			tw_in.tween_property(p, "global_position", safe_in, 0.35)
+			await tw_in.finished
+			p.set_mode("walk")
+		Audio.play("door_creak", -5.0, 0.92)
+		var tw_c := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		if house_door_l != null:
+			tw_c.tween_property(house_door_l, "rotation:y", 0.0, 0.85)
+		if house_door_r != null:
+			tw_c.tween_property(house_door_r, "rotation:y", 0.0, 0.85)
+		await tw_c.finished
+		if door_latch != null:
+			door_latch.visible = true
+		if house_door_col != null:
+			house_door_col.collision_layer = 1
+		Audio.play("door_close", -4.5, 0.95)
+		Game.complete_objective("close_door")
+		_refresh_hanh_bed_prompt()
+		_house_door_busy = false
+		await Game.talk(D.close_main_door_done())
+		return
+
+	if _house_door_state == "closed_night" and _morning_5am:
+		_house_door_busy = true
+		_house_door_state = "open_morning"
+		house_door_it.enabled = false
+		house_door_it.prompt = ""
+		if door_latch != null:
+			door_latch.visible = false
+		Audio.play("click", -10.0, 0.9)
+		if house_door_col != null:
+			house_door_col.collision_layer = 0
+		Audio.play("door_creak", -4.5, 0.94)
+		var tw_m := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		if house_door_l != null:
+			tw_m.tween_property(house_door_l, "rotation:y", deg_to_rad(82.0), 0.92)
+		if house_door_r != null:
+			tw_m.tween_property(house_door_r, "rotation:y", -deg_to_rad(82.0), 0.92)
+		await tw_m.finished
+		_house_door_busy = false
+
+
+func _on_parents_door() -> void:
+	if _parents_opened or _parents_busy:
+		return
+	_parents_busy = true
+	_parents_opened = true
+	parents_door_it.enabled = false
+	parents_door_it.prompt = ""
+	if parents_door_col != null:
+		parents_door_col.collision_layer = 0
+	Audio.play("door_creak", -6.0, 1.0)
+	if parents_door != null:
+		var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(parents_door, "rotation:y", deg_to_rad(84.0), 0.82)
+		await tw.finished
+	_parents_busy = false
+
+
+func _on_hanh_door() -> void:
+	if _hanh_opened or _hanh_busy:
+		return
+	_hanh_busy = true
+	_hanh_opened = true
+	hanh_door_it.enabled = false
+	hanh_door_it.prompt = ""
+	if hanh_door_col != null:
+		hanh_door_col.collision_layer = 0
+	Audio.play("door_creak", -6.0, 1.05)
+	if hanh_door != null:
+		var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(hanh_door, "rotation:y", deg_to_rad(82.0), 0.80)
+		await tw.finished
+	_hanh_busy = false
 
 
 func _on_wc_door() -> void:
@@ -464,6 +606,234 @@ func _on_wc_door() -> void:
 		tw.tween_property(wc_door, "rotation:y", -deg_to_rad(82.0), 0.78)
 		await tw.finished
 	_wc_busy = false
+
+
+func _refresh_hanh_bed_prompt() -> void:
+	if hanh_bed_it == null:
+		return
+	if _morning_5am:
+		hanh_bed_it.prompt = ""
+		hanh_bed_it.enabled = false
+	elif _mom_called and _door_closed_night and _ate_dinner:
+		hanh_bed_it.prompt = "Nằm xuống ngủ (5 giờ sáng đi bệnh viện)"
+	elif _mom_called:
+		hanh_bed_it.prompt = "Đi ngủ"
+	else:
+		hanh_bed_it.prompt = "Quan sát giường ngủ của mình"
+
+
+func _on_put_luggage() -> void:
+	if _luggage_placed or _home_seq_busy:
+		return
+	_home_seq_busy = true
+	_luggage_placed = true
+	if not _entered_house:
+		_entered_house = true
+		Game.complete_objective("walk_path")
+		Game.complete_objective("enter_house")
+	if hanh_luggage != null:
+		hanh_luggage.visible = true
+	luggage_it.prompt = "Hành lý đã cất gọn"
+	luggage_it.enabled = false
+	Audio.play("step2", -9.0, 0.78)
+	Audio.play("click", -13.0, 0.85)
+	Game.complete_objective("put_luggage")
+	await Game.talk(D.put_luggage_done())
+	if not is_inside_tree():
+		return
+	# Ngay sau khi cat hanh ly -> Dien thoai trong tui rung, Me goi toi dan 3 viec
+	await Game.wait(0.75)
+	if not is_inside_tree():
+		return
+	Audio.play("phone_buzz", -4.5)
+	Audio.loop("phone_ring", -9.0, 0.25)
+	Game.toast("Điện thoại đang rung…", 3.0)
+	await Game.wait(1.05)
+	if not is_inside_tree():
+		return
+	await Game.phone_incoming("Mẹ", "00:31", "Pin 64%")
+	Audio.stop_loop("phone_ring", 0.2)
+	Audio.play("click", -11.0)
+	await Game.talk(D.mom_call_home())
+	if not is_inside_tree():
+		return
+	_mom_called = true
+	# Bat tuong tac dong cua chinh + mo long ban an com + giuong ngu theo loi me dan
+	if _house_door_state == "open":
+		house_door_it.position = hp(33.70, 2.15, 0.0)
+		var cs_d := house_door_it.get_child(0) as CollisionShape3D
+		if cs_d != null and cs_d.shape is BoxShape3D:
+			(cs_d.shape as BoxShape3D).size = Vector3(1.25, 2.40, 2.85)
+		house_door_it.prompt = "Đóng và cài cửa nhà chính"
+		house_door_it.enabled = true
+	else:
+		_door_closed_night = true
+	if dining_it != null:
+		dining_it.prompt = "Mở lồng bàn ăn tạm cơm mẹ phần"
+	_refresh_hanh_bed_prompt()
+	Game.set_objectives([
+		["close_door", "Đóng và cài cửa nhà chính", _door_closed_night],
+		["eat_dinner", "Ăn tạm cơm mẹ để ở lồng bàn dưới bếp", false],
+		["sleep_5am", "Đi ngủ, sáng 5h bắt xe ông Long lên bệnh viện thăm ba", false],
+	])
+	_home_seq_busy = false
+
+
+func _on_dining_table() -> void:
+	if _home_seq_busy:
+		return
+	if not _mom_called:
+		await Game.talk(D.home_dining())
+		return
+	if _ate_dinner:
+		await Game.talk(D.home_dining_after_eat())
+		return
+	_home_seq_busy = true
+	_ate_dinner = true
+	dining_it.prompt = "Quan sát bàn ăn"
+	# Nhac long ban may tre dat sang mep ban, de lo bat com trang, dia ca kho va to canh me phan
+	Audio.play("step1", -13.0, 1.25)
+	if food_cover != null:
+		var base_fc := food_cover.position
+		var tw_fc := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw_fc.tween_property(food_cover, "position", base_fc + Vector3(0.0, 0.22, 0.0), 0.35)
+		tw_fc.tween_property(food_cover, "position", base_fc + Vector3(-0.25, 0.0, -0.25), 0.45)
+		await tw_fc.finished
+	await Game.talk(D.eat_mom_dinner())
+	if meal_food != null:
+		meal_food.visible = false
+	Audio.play("click", -13.0, 1.12)
+	if food_cover != null:
+		var tw_back := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw_back.tween_property(food_cover, "position", Vector3.ZERO, 0.55)
+		await tw_back.finished
+	Game.complete_objective("eat_dinner")
+	_refresh_hanh_bed_prompt()
+	_home_seq_busy = false
+
+
+func _on_hanh_bed() -> void:
+	if _home_seq_busy or _morning_5am:
+		return
+	if not _luggage_placed:
+		await Game.talk(D.hanh_bed_before_luggage())
+		return
+	if not _mom_called:
+		await Game.talk([D.think("Chờ một lát xem mẹ ở trên viện có nhắn gì không đã.")])
+		return
+	if not _door_closed_night and not _ate_dinner:
+		await Game.talk([D.think("Mẹ dặn phải ra đóng cài cửa nhà chính và xuống bếp ăn tạm cơm trong lồng bàn trước khi đi ngủ.")])
+		return
+	if not _door_closed_night:
+		await Game.talk([D.think("Mình chưa ra đóng cài cửa nhà chính như lời mẹ dặn. Đêm hôm ở nhà một mình phải khóa kỹ mới yên tâm ngủ được.")])
+		return
+	if not _ate_dinner:
+		await Game.talk([D.think("Xuống bếp ăn tạm chén cơm mẹ để phần trong lồng bàn cho ấm bụng rồi hãy đi ngủ.")])
+		return
+
+	# Da hoan thanh dong cua chinh + an com -> Ngu toi 5 gio sang!
+	_home_seq_busy = true
+	hanh_bed_it.enabled = false
+	hanh_bed_it.prompt = ""
+	Game.complete_objective("sleep_5am")
+	Game.busy = true
+	var p: Player = Game.player
+	p.set_mode("locked")
+	Audio.stop_loop("crickets", 1.8)
+	Audio.stop_loop("wind", 1.8)
+	await Game.fade_out(1.8)
+	if not is_inside_tree():
+		return
+	Game.set_objectives([])
+	await Game.wait(0.8)
+
+	# --- CHUYEN SANG 05:00 SANG SOM: TIENG CHUONG BAO THUC, CHIM HOT & SUONG SOM ---
+	_morning_5am = true
+	_bike_leaving = false
+	_apply_morning_5am_atmosphere()
+	Audio.play("phone_buzz", -5.5)
+	Audio.loop("birds", -15.5, 1.8)
+	Audio.loop("wind", -22.0, 1.8)
+	await Game.title_card("05:00", "SÁNG SỚM  ·  ĐƯỜNG LÊN BỆNH VIỆN", 3.4, true)
+	if not is_inside_tree():
+		return
+	# Dat Hanh dung day canh giuong trong phong minh, nhin ve phia cua phong
+	p.teleport(hp(38.35, 1.02, 4.35), PI * 0.5)
+	p.pitch_min = deg_to_rad(-75.0)
+	p.pitch_max = deg_to_rad(75.0)
+	await Game.fade_in(1.6)
+	if not is_inside_tree():
+		return
+	await Game.talk(D.wake_up_5am())
+	# Mo lai tuong tac cua chinh de Hanh mo then buoc ra ngoai ngo bat xe bac Long
+	house_door_it.position = hp(33.70, 2.15, 0.0)
+	house_door_it.prompt = "Mở then cửa ra đầu ngõ"
+	house_door_it.enabled = true
+	ong_long_it.enabled = true
+	ong_long_it.prompt = "Lên xe ông Long đi bệnh viện thăm ba"
+	Game.set_objectives([
+		["catch_bike_5am", "Mở cửa ra đầu ngõ bắt xe ông Long lên bệnh viện thăm ba", false],
+	])
+	Game.busy = false
+	p.set_mode("walk")
+	Game.set_mouse_captured(true)
+	_home_seq_busy = false
+
+
+func _apply_morning_5am_atmosphere() -> void:
+	# Anh sang 5h sang som: suong xanh xam diu va anh binh minh nhat o chan troi
+	if _world_env != null:
+		_world_env.background_color = Color(0.11, 0.14, 0.21)
+		_world_env.ambient_light_color = Color(0.46, 0.52, 0.66)
+		_world_env.ambient_light_energy = 0.62
+		_world_env.fog_light_color = Color(0.18, 0.22, 0.30)
+		_world_env.fog_density = 0.0115
+	if _moon != null:
+		_moon.rotation_degrees = Vector3(-24.0, -65.0, 0.0)
+		_moon.light_color = Color(0.82, 0.78, 0.74)
+		_moon.light_energy = 0.45
+	if star_dome != null:
+		star_dome.visible = false
+	if fireflies_path != null:
+		fireflies_path.emitting = false
+	if old_man != null:
+		old_man.visible = false
+	# Xe may cua Ong Long da dung no may cho san ngay dau duong mon re vao nha
+	if bike != null:
+		bike.visible = true
+		bike.position = hp(-1.55, 0.0, 0.45)
+		bike.rotation = Vector3(0.0, -atan(road_dx(END_Y)), 0.0)
+		if bike_driver != null:
+			bike_driver.rotation = Vector3(0.0, -0.35, 0.0)
+		_set_headlights(0.85, 1.0, 1.0)
+		Audio.play_at("engine", hp(-1.55, 0.6, 0.45), -14.0, 0.92)
+
+
+func _on_depart_with_ong_long() -> void:
+	if _finishing == false and not _morning_5am:
+		return
+	if _home_seq_busy:
+		return
+	_home_seq_busy = true
+	ong_long_it.enabled = false
+	ong_long_it.prompt = ""
+	Game.complete_objective("catch_bike_5am")
+	await Game.talk(D.depart_with_ong_long())
+	if not is_inside_tree():
+		return
+	Game.busy = true
+	Game.player.set_mode("locked")
+	Game.set_mouse_captured(false)
+	Game.set_objectives([])
+	Audio.play("engine_start", -3.0)
+	Audio.loop("engine", -10.5, 0.5)
+	Audio.stop_loop("birds", 1.6)
+	Audio.stop_loop("wind", 1.6)
+	await Game.fade_out(1.6)
+	await Game.wait(1.0)
+	Audio.stop_loop("engine", 0.6)
+	var next_scene := "hospital" if ResourceLoader.exists("res://Scenes/Hospital.tscn") else "end"
+	finished.emit(next_scene)
 
 
 func _setup_bike() -> void:
@@ -535,6 +905,25 @@ func _setup_player() -> void:
 func _start_sequence() -> void:
 	_ride_stage = "part1"
 	_part2_done = false
+	if _dev_home:
+		ride_y = END_Y
+		speed = 0.0
+		_place_bike(ride_y)
+		bike.visible = false
+		if fireflies_road != null:
+			fireflies_road.emitting = false
+		phase = "walk_home"
+		Game.ui.set_fade(0.0)
+		Audio.stop_loop("engine", 0.1)
+		Game.player.teleport(hp(29.0, 0.55, 0.0), -PI * 0.5)
+		Game.player.set_mode("walk")
+		Game.set_mouse_captured(true)
+		_entered_courtyard = true
+		Game.set_objectives([
+			["walk_path", "Đi theo đường đất qua cánh đồng vào sân nhà", true],
+			["enter_house", "Bước vào trong ngôi nhà gỗ", false],
+		])
+		return
 	if _dev_ride_y >= 0.0:
 		# thu nghiem: nhay thang toi vi tri tren duong, bo qua doan mo dau
 		ride_y = _dev_ride_y
@@ -594,8 +983,8 @@ func _update_player_on_bike() -> void:
 	var p: Player = Game.player
 	if p == null or bike_seat == null:
 		return
-	# camera dat lech sau - cao - trai hon ghe sau de thay ro duong va tai xe khong che giua man hinh
-	var cam_world: Vector3 = bike.to_global(Vector3(-0.38, 1.88, 1.36))
+	# Ngoi tren yen sau sat lung bac tai xe, hoi nghieng nhe sang vai trai de quan sat ro duong phia truoc
+	var cam_world: Vector3 = bike.to_global(Vector3(-0.23, 1.68, 0.64))
 	p.global_position = cam_world + Vector3(0.0, -1.58, 0.0)
 	p.base_rotation_y = bike.rotation.y
 	if p.mode == "look" or p.mode == "dialogue" or p.mode == "locked":
@@ -816,6 +1205,8 @@ func _scare_sequence() -> void:
 		return
 	# --- 4) GIAT MINH: mat doi dien ngay sat mat camera, chop sang, rung man hinh
 	_scare_phase = "jump"
+	if bike != null:
+		bike.visible = false
 	_scare_t = 0.0
 	_scare_jump_t0 = 0.0
 	_scare_black = 0.0
@@ -853,6 +1244,8 @@ func _scare_sequence() -> void:
 		_scare_flash_omni.visible = false
 	_scare_white = 0.0
 	_scare_black = 1.0
+	if bike != null:
+		bike.visible = true
 	_scare_shake_hold = 0.0
 	_scare_shake_rate = 0.14
 	_scare_fov_target = _scare_fov_base
@@ -975,22 +1368,24 @@ func _update_walk_home(delta: float) -> void:
 	var lx: float = p.global_position.x - house_origin.x
 	var lz: float = p.global_position.z - house_origin.z
 
-	if not _entered_courtyard and lx > 24.4 and lz > -8.8 and lz < 12.2:
+	if not _entered_courtyard and lx > 24.4 and lz > -9.0 and lz < 13.2:
 		_entered_courtyard = true
 		Game.complete_objective("walk_path")
 
-	var inside_now: bool = lx > 33.85 and lx < 41.2 and lz > -6.9 and lz < 11.5
+	var inside_now: bool = lx > 33.85 and lx < 41.8 and lz > -6.9 and lz < 12.3
 	if inside_now != _indoor_ducked:
 		_indoor_ducked = inside_now
-		if inside_now:
-			Audio.set_loop_volume("crickets", -19.5, 1.0)
-			Audio.set_loop_volume("wind", -28.0, 1.0)
-		else:
-			Audio.set_loop_volume("crickets", -12.0, 1.0)
-			Audio.set_loop_volume("wind", -20.0, 1.0)
+		if not _morning_5am:
+			if inside_now:
+				Audio.set_loop_volume("crickets", -19.5, 1.0)
+				Audio.set_loop_volume("wind", -28.0, 1.0)
+			else:
+				Audio.set_loop_volume("crickets", -12.0, 1.0)
+				Audio.set_loop_volume("wind", -20.0, 1.0)
 
 	if inside_now and not _entered_house and not Game.busy:
 		_entered_house = true
+		Game.complete_objective("walk_path")
 		Game.complete_objective("enter_house")
 		_trigger_enter_home_thought()
 
@@ -999,14 +1394,18 @@ func _update_walk_home(delta: float) -> void:
 		_clock_t += delta
 		if _clock_t >= 1.0:
 			_clock_t -= 1.0
-			Audio.play_at("clock_tick", hp(40.1, 2.9, 3.85), -13.5, randf_range(0.98, 1.02))
+			Audio.play_at("clock_tick", hp(39.05, 3.1, 2.20), -13.5, randf_range(0.98, 1.02))
 
 
 func _trigger_enter_home_thought() -> void:
-	await Game.wait(0.6)
-	if is_inside_tree() and not Game.busy:
-		await Game.talk(D.enter_home_thought())
-		Game.set_objectives([])
+	await Game.wait(0.55)
+	if is_inside_tree() and not _luggage_placed:
+		if not Game.busy:
+			await Game.talk(D.enter_home_thought())
+		if not _luggage_placed:
+			Game.set_objectives([
+				["put_luggage", "Cất hành lý vào phòng ngủ của mình", false],
+			])
 
 
 func _update_insects(delta: float) -> void:

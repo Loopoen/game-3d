@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c4mhhcbjo1bh"
-path="res://.godot/imported/oldman_scan.glb-6306f0a9dbf6e770c37600741db6369b.scn"
+path="res://.godot/imported/oldman_scan.glb-0a364caa8f037360ddb05241c8cec32c.scn"
 
 [deps]
 
-source_file="res://assets/oldman/ref/oldman_scan.glb"
-dest_files=["res://.godot/imported/oldman_scan.glb-6306f0a9dbf6e770c37600741db6369b.scn"]
+source_file="res://Assets/oldman/ref/oldman_scan.glb"
+dest_files=["res://.godot/imported/oldman_scan.glb-0a364caa8f037360ddb05241c8cec32c.scn"]
 
 [params]
 

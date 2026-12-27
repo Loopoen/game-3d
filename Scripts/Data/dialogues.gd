@@ -70,15 +70,50 @@ static func ride_driver() -> Array:
 
 static func arrive() -> Array:
 	return [
-		say("Tài xế", "Đến rồi cháu."),
-		say("Hạnh", "Dạ, cháu cảm ơn chú."),
-		say("Tài xế", "Không có gì. Chú về đây."),
+		say("Ông Long", "Đến đầu ngõ nhà cháu rồi đấy."),
+		say("Hạnh", "Dạ, cháu cảm ơn bác Long nhiều ạ."),
+		say("Ông Long", "Không có gì. Cứ vào nghỉ ngơi đi, sáng sớm mai lên viện thăm ông Phát thì bác chạy qua đón."),
 	]
 
 
 static func enter_home_thought() -> Array:
 	return [
-		think("Cửa nhà chỉ khép hờ, đèn gian giữa vẫn để sáng.\nCăn nhà gỗ ba gian rộng lạnh, thoang thoảng mùi gỗ lim cũ lẫn mùi nhang trầm."),
+		think("Cửa nhà chỉ khép hờ, đèn gian giữa vẫn để sáng chờ mình về.\nMẹ đang túc trực trên viện với ba rồi... Mình mang hành lý vào phòng ngủ của mình cất trước đã."),
+	]
+
+
+static func put_luggage_done() -> Array:
+	return [
+		think("Đặt chiếc ba lô xuống kệ mới thấy hai vai rã rời sau cả chặng đường đêm."),
+	]
+
+
+static func mom_call_home() -> Array:
+	return [
+		phone("Mẹ", "Hạnh hả con? Xe ông Long chở về tới nhà chưa?"),
+		say("Hạnh", "Dạ con vừa vào nhà, mới cất hành lý trong phòng xong. Khuya rồi mẹ ở trên viện với ba chưa nghỉ ạ?"),
+		phone("Mẹ", "Mẹ thức canh chai dịch truyền cho ba mày, đêm nay mẹ ở lại trên bệnh viện luôn."),
+		phone("Mẹ", "Ở nhà một mình nhớ ra đóng kỹ cửa nhà chính, cài then gỗ lại cẩn thận nghe chưa."),
+		say("Hạnh", "Dạ, tí con ra cài cửa ngay."),
+		phone("Mẹ", "Dưới bếp trong lồng bàn mẹ có phần cơm với đĩa cá kho đấy, xuống ăn tạm mấy miếng cho ấm bụng chứ đi xe đêm lạnh."),
+		phone("Mẹ", "Ăn xong thì đi ngủ sớm đi con. Mẹ dặn ông Long rồi, sáng mai đúng 5 giờ ông ấy chạy xe qua đón con lên bệnh viện thăm ba."),
+		say("Hạnh", "Dạ con nhớ rồi. Mẹ trên đó cũng tranh thủ chợp mắt một chút nhé."),
+		phone("Mẹ", "Ừ, đóng cửa nẻo rồi ăn cơm đi con. Mẹ cúp máy đây."),
+		narr("Cuộc gọi kết thúc."),
+	]
+
+
+static func close_main_door_done() -> Array:
+	return [
+		narr("Hai cánh cửa bức bàn khép chặt, thanh then gỗ lim cài ngang vững chãi ngăn hẳn gió lạnh ngoài hiên."),
+	]
+
+
+static func eat_mom_dinner() -> Array:
+	return [
+		think("Mâm cơm mẹ để phần dưới lồng bàn: bát cơm trắng đầy, đĩa cá kho tiêu với tô canh rau vẫn được đậy kỹ."),
+		narr("Hạnh ngồi xuống bàn gỗ, lặng lẽ ăn hết phần cơm mẹ chuẩn bị cho ấm bụng."),
+		think("Cơm quê mẹ nấu lúc nào cũng vừa miệng... Ăn xong nhẹ cả người."),
 	]
 
 
@@ -94,33 +129,69 @@ static func home_truong_ky() -> Array:
 	]
 
 
-static func home_sap_gu() -> Array:
-	return [
-		narr("Chiếc giường gỗ chạm đặt gọn trong phòng ngủ vách gỗ. Chăn gối vẫn được gấp ngay ngắn như luôn chờ người về nghỉ."),
-	]
-
-
 static func home_tu_che() -> Array:
 	return [
-		narr("Tủ chè gỗ khảm cũ kỹ ở góc phòng khách. Phía trên là chiếc đồng hồ quả lắc vẫn đều đặn điểm từng nhịp tích tắc trong đêm vắng."),
+		narr("Tủ chè gỗ khảm cũ kỹ đặt sát vách gỗ. Phía trên là chiếc đồng hồ quả lắc vẫn đều đặn điểm từng nhịp tích tắc trong đêm vắng."),
 	]
 
 
-static func home_wardrobe() -> Array:
+static func parents_bed() -> Array:
 	return [
-		think("Tủ quần áo bằng gỗ lim vẫn thơm mùi gỗ cũ và long não quen thuộc."),
+		narr("Giường gỗ gụ chạm bốn cọc màn trong phòng ngủ của ba mẹ. Chiếu cói và chăn bông được mẹ gấp phẳng phiu trước lúc lên viện."),
+	]
+
+
+static func parents_nightstand() -> Array:
+	return [
+		think("Trên tủ đầu giường của ba vẫn còn phích nước nóng đỏ và khay thuốc uống dở. Chắc mấy hôm trước ở nhà ba đã đau nhiều lắm."),
+	]
+
+
+static func parents_wardrobe() -> Array:
+	return [
+		think("Tủ quần áo gỗ lim lớn của ba mẹ, vẫn thoang thoảng mùi gỗ cũ và dầu gió quen thuộc."),
+	]
+
+
+static func parents_chest() -> Array:
+	return [
+		narr("Chiếc rương gỗ khóa đồng cũ đặt dưới cửa sổ, phía trên là chiếc đài radio nhỏ mà ba vẫn hay mở nghe tin sáng sớm."),
+	]
+
+
+static func hanh_bed_before_luggage() -> Array:
+	return [
+		think("Mình đặt ba lô hành lý lên chiếc kệ gỗ bên cạnh trước đã rồi mới nghỉ."),
+	]
+
+
+static func hanh_desk() -> Array:
+	return [
+		think("Bàn học cũ thời cấp ba của mình. Mấy quyển sách giáo khoa trên giá gỗ mẹ vẫn lau sạch bụi như ngày mình còn ở nhà."),
+	]
+
+
+static func hanh_wardrobe() -> Array:
+	return [
+		think("Tủ quần áo trong phòng mình vẫn còn treo sẵn mấy bộ đồ mặc ở nhà mẹ giặt thơm mùi nắng."),
 	]
 
 
 static func home_dining() -> Array:
 	return [
-		narr("Bàn ăn tròn bằng gỗ giữa gian bếp rộng. Chiếc lồng bàn mây đậy kỹ mấy chiếc bát sứ sạch."),
+		narr("Bàn ăn tròn bằng gỗ giữa gian bếp rộng. Chiếc lồng bàn mây đậy kỹ mâm cơm mẹ để phần bên dưới."),
+	]
+
+
+static func home_dining_after_eat() -> Array:
+	return [
+		think("Mình đã ăn xong phần cơm canh mẹ để sẵn. Bát đũa cũng đã xếp gọn lại trên mâm đồng."),
 	]
 
 
 static func home_stove() -> Array:
 	return [
-		think("Trong bếp vẫn còn hơi ấm âm ỉ từ đám than hồng dưới kiềng sắt. Mẹ chắc mới đun nước lúc khuya."),
+		think("Trong lò bếp gạch vẫn còn hơi ấm âm ỉ từ đám than hồng dưới kiềng sắt. Trước khi lên viện chắc mẹ còn kịp hâm lại đồ ăn."),
 	]
 
 
@@ -133,6 +204,19 @@ static func home_cupboard() -> Array:
 static func home_wc_mirror() -> Array:
 	return [
 		think("Trong tấm gương khung gỗ của nhà vệ sinh, gương mặt tôi phờ phạc sau chuyến xe đêm dài từ Sài Gòn về quê."),
+	]
+
+
+static func wake_up_5am() -> Array:
+	return [
+		think("5 giờ sáng rồi... Ngoài đường đầu ngõ hình như đã nghe tiếng xe máy của bác Long nổ máy chờ sẵn."),
+	]
+
+
+static func depart_with_ong_long() -> Array:
+	return [
+		say("Ông Long", "Dậy đúng giờ thế cháu. Lên xe đi, sáng sớm sương lạnh bác chở chạy một mạch là tới bệnh viện huyện thăm ông Phát."),
+		say("Hạnh", "Dạ, bác chở cháu lên viện với ba mẹ nhé."),
 	]
 
 

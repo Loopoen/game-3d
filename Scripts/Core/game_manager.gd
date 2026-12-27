@@ -204,9 +204,9 @@ func phone_message(sender: String, time_text: String, lines: Array) -> void:
 	_end_modal(prev)
 
 
-func phone_incoming(caller: String) -> void:
+func phone_incoming(caller: String, time_text: String = "23:40", right_text: String = "Pin 77%") -> void:
 	var prev := _begin_modal("phone")
-	await ui.phone.show_incoming(caller)
+	await ui.phone.show_incoming(caller, time_text, right_text)
 	_end_modal(prev)
 
 

@@ -13,6 +13,7 @@ const SPEAKER_COLORS := {
 	"Mẹ": Color(0.93, 0.72, 0.6),
 	"Hạnh": Color(0.72, 0.84, 0.9),
 	"Tài xế": Color(0.84, 0.78, 0.62),
+	"Ông Long": Color(0.84, 0.78, 0.62),
 	"Y tá": Color(0.68, 0.86, 0.74),
 	"Ông Phát": Color(0.92, 0.8, 0.55),
 	"Quý": Color(0.9, 0.66, 0.45),

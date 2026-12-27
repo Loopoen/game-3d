@@ -308,12 +308,15 @@ def build_motorbike_glb():
     BK.box("bk_maroon", (0.24, 0.30, 0.16), (0.0, 0.88, -0.48), rot=(-0.20, 0.0, 0.0)) # mat na truoc
     BK.box("bk_black", (0.24, 0.18, 0.48), (0.0, 0.42, -0.14))
     BK.box("bk_maroon", (0.31, 0.25, 0.84), (0.0, 0.58, 0.24))
+    BK.box("bk_maroon", (0.25, 0.11, 0.22), (0.0, 0.705, 0.75), rot=(-0.06, 0.0, 0.0))  # op duoi xe noi toi den hau
     BK.box("bk_cream", (0.325, 0.06, 0.58), (0.0, 0.60, 0.22))  # tem suon trang kem
 
-    # Yen xe hai tang + baga crôm + den hau + xi-nhan + bien so
-    BK.box("bk_seat", (0.31, 0.11, 0.74), (0.0, 0.78, 0.24))
-    BK.box("bk_seat", (0.29, 0.08, 0.28), (0.0, 0.81, 0.58))
-    BK.torus("bk_chrome", 0.13, 0.013, (0.0, 0.81, 0.76), major_segs=14, minor_segs=8)
+    # Yen xe hai tang day dan om khit than xe + baga crôm + den hau + xi-nhan + bien so
+    BK.box("bk_seat", (0.31, 0.13, 0.84), (0.0, 0.765, 0.28))
+    BK.box("bk_seat", (0.30, 0.095, 0.44), (0.0, 0.805, 0.50))
+    BK.ellipsoid("bk_seat", (0.150, 0.028, 0.23), (0.0, 0.830, 0.08), segs=16, rings=8)
+    BK.ellipsoid("bk_seat", (0.146, 0.030, 0.22), (0.0, 0.852, 0.50), segs=16, rings=8)
+    BK.torus("bk_chrome", 0.13, 0.013, (0.0, 0.82, 0.77), major_segs=14, minor_segs=8)
     BK.box("bk_taillight", (0.13, 0.065, 0.04), (0.0, 0.73, 0.86))
     for sx in (-0.11, 0.11):
         BK.box("bk_amber", (0.045, 0.045, 0.035), (sx, 0.73, 0.85))
@@ -376,7 +379,7 @@ def build_motorbike_glb():
     DR.box("bk_black", (0.19, 0.018, 0.08), (0.0, 1.635, -0.225), rot=(0.18, 0.0, 0.0))  # luoi trai mu
     DR.box("bk_plate", (0.065, 0.024, 0.008), (0.0, 1.585, 0.028))  # tem phan quang sau mu
 
-    B.add_marker("MARK_Seat", (-0.14, 1.56, 0.86))
+    B.add_marker("MARK_Seat", (-0.23, 1.68, 0.64))
     B.add_marker("MARK_Headlight", (0.0, 0.93, -0.66))
     B.export(os.path.join(MODELS_DIR, "motorbike.glb"))
 
@@ -921,15 +924,6 @@ def build_road_glb():
             _leaf_ball(TR, ml, (bx, by + 0.28, bz), (rl * 1.18, rl * 0.80, rl * 1.18), rng, 0.60, tile=0.26)
         rl = float(rng.uniform(1.05, 1.55))
         _leaf_ball(TR, str(rng.choice(["leaf_a", "leaf_b"])), (tx_, ht + float(rng.uniform(0.35, 0.7)), wz), (rl * 1.1, rl * 0.82, rl * 1.1), rng, 0.60, tile=0.26)
-
-    # 5b) Doi nui xa mo an vao man dem, tao chieu sau duong chân troi
-    HL = B.new_group("Hills")
-    hill_specs = [(-150.0, -90.0, 120.0, 26.0, 70.0), (165.0, -140.0, 130.0, 30.0, 80.0), (-190.0, -230.0, 150.0, 34.0, 85.0),
-                  (200.0, -270.0, 140.0, 28.0, 75.0), (-120.0, -390.0, 160.0, 36.0, 90.0), (95.0, -470.0, 170.0, 40.0, 95.0),
-                  (-60.0, -520.0, 150.0, 44.0, 90.0), (185.0, -420.0, 130.0, 26.0, 80.0), (-240.0, -120.0, 110.0, 22.0, 70.0),
-                  (60.0, -600.0, 190.0, 52.0, 100.0)]
-    for hx_, hz_, rx_, ry_, rz_ in hill_specs:
-        HL.ellipsoid("hill_dark", (rx_, ry_, rz_), (hx_, -ry_ * 0.25, hz_), segs=14, rings=7)
 
     # 6) Cot dien be tong, xa su & day dien vong tu nhien
     PL = B.new_group("Poles")

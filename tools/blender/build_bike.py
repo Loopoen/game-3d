@@ -88,7 +88,7 @@ dr.append(C.box("DrHelmetBrim", (0.2, 0.1, 0.02), (0, 0.225, 1.6), m_helmet, rot
 driver = C.join(dr, "Driver")
 
 # cho ngoi cua Hanh (goc camera nguoi choi): goc toa do theo xe (Blender)
-C.empty("MARK_Seat", (-0.14, -0.86, 1.56))
+C.empty("MARK_Seat", (-0.23, -0.64, 1.68))
 C.empty("MARK_Headlight", (0.0, 0.66, 0.93))
 
 C.save_blend("motorbike.blend")
