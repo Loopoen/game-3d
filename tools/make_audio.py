@@ -764,6 +764,59 @@ def gasp(dur=0.9):
 
 
 
+def neck_crack(dur=0.95):
+    """Tieng be cot / khop xuong ran rot tung don (canh hu ong gia quay dau)."""
+    t, n = tvec(dur)
+    y = np.zeros(n)
+    # (thoi diem, do to, thoi gian tat, tan thap, tan cao)
+    bursts = [(0.02, 1.0, 0.035, 1400, 4200), (0.17, 0.55, 0.030, 900, 3000), (0.27, 0.80, 0.040, 1000, 3600),
+              (0.42, 0.50, 0.030, 800, 2600), (0.55, 1.0, 0.050, 1200, 4600), (0.72, 0.9, 0.070, 700, 3400)]
+    for i, (t0, g, tau, lo, hi) in enumerate(bursts):
+        tt = np.maximum(t - t0, 0.0)
+        env = np.where(t >= t0, np.clip(tt / 0.002, 0, 1) * np.exp(-tt / tau), 0.0)
+        crack = pn(n, lo, hi, 242 + i, slope=0.3) * env
+        fpop = 150.0 * np.exp(-tt * 20.0) + 55.0
+        pop = np.sin(2 * np.pi * np.cumsum(fpop) / SR) * env * 0.6
+        y += g * (crack + pop)
+    # tieng nhay nhot uot o giua (mo mem 150-420 Hz)
+    y += 0.45 * pn(n, 140, 420, 250, slope=0.9) * np.exp(-((t - 0.56) / 0.08) ** 2)
+    return np.tanh(y * 1.15)
+
+def drone(dur=8.0):
+    """Am nen rung kinh di (loop): tram dap cham + cum am cao lech nhau + tieng thi tham."""
+    t, n = tvec(dur)
+    cyc = lambda f: round(f * dur) / dur      # so chu ky nguyen -> lap lai muot
+    y = np.zeros(n)
+    for i, f in enumerate([41.0, 43.2, 55.0, 58.3]):
+        lfo = 0.75 + 0.25 * np.sin(2 * np.pi * cyc(0.37 + 0.29 * i) * t + i * 1.7)
+        y += (0.55 / (1.0 + i * 0.6)) * np.sin(2 * np.pi * cyc(f) * t) * lfo
+    for j, (f, g, bf) in enumerate([(932.0, 0.11, 0.37), (988.0, 0.10, 0.5), (1318.0, 0.08, 0.75), (1327.0, 0.07, 0.62)]):
+        trem = 0.55 + 0.45 * np.sin(2 * np.pi * cyc(bf) * t + j)
+        whine = np.sin(2 * np.pi * cyc(f) * t + 0.6 * np.sin(2 * np.pi * cyc(4.7) * t))
+        y += g * whine * trem
+    wh = pn(n, 1400, 3600, 261, slope=0.5) * (0.5 + 0.5 * np.sin(2 * np.pi * cyc(2.75) * t))
+    wh += 0.5 * pn(n, 2500, 6000, 262, slope=0.4) * (0.5 + 0.5 * np.sin(2 * np.pi * cyc(4.25) * t + 1.3))
+    y += 0.26 * wh
+    y += 0.4 * pn(n, 22, 90, 263, slope=1.0) * (0.8 + 0.2 * np.sin(2 * np.pi * cyc(0.5) * t))
+    return np.tanh(y * 0.9)
+
+def riser(dur=1.9):
+    """Tieng cang len (dau man mat dien -> buoc nhay): rong len, cao dan, cut ngang o cuoi."""
+    t, n = tvec(dur)
+    u = t / dur
+    f = 52.0 * (2.0 ** (u * 2.1))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    y = np.zeros(n)
+    rng = np.random.default_rng(271)
+    for k in range(1, 7):
+        y += np.sin(k * ph + rng.uniform(0, 6.28)) / k
+    y += 0.5 * np.sin(2.01 * ph) + 0.4 * np.sin(3.99 * ph)
+    # tieng rit cao theo
+    sh = pn(n, 900, 5200, 272, slope=0.5) * (0.55 + 0.45 * np.sin(2 * np.pi * (5.0 + 14.0 * u) * t))
+    env = (u ** 2.3) * np.clip((dur - t) / 0.04, 0, 1)
+    y = y * env + 0.7 * sh * (u ** 3.0) * np.clip((dur - t) / 0.04, 0, 1)
+    return np.tanh(y * 0.85)
+
 TARGETS = {
     "rain": ("rain.wav", lambda: rain(12.0, seed=1, indoor=False, with_rumble=False), 0.62),
     "city_rain": ("city_rain.wav", lambda: rain(16.0, seed=3, indoor=True, with_rumble=True), 0.58),
@@ -798,6 +851,9 @@ TARGETS = {
     "scare_sting": ("scare_sting.wav", lambda: scare_sting(2.8), 0.95),
     "breath": ("breath.wav", lambda: breath(3.6), 0.55),
     "gasp": ("gasp.wav", lambda: gasp(0.9), 0.7),
+    "neck_crack": ("neck_crack.wav", lambda: neck_crack(0.95), 0.85),
+    "drone": ("drone.wav", lambda: drone(8.0), 0.8),
+    "riser": ("riser.wav", lambda: riser(1.9), 0.85),
 }
 
 

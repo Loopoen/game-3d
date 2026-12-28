@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1ogi7ioj5v7n"
-path.s3tc="res://.godot/imported/oldman_scan_0.png-ad5f154172e0aec2c48bf4ad384864a5.s3tc.ctex"
+path.s3tc="res://.godot/imported/oldman_scan_0.png-87e4392dd328f638e09e0b2d460443a8.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -14,8 +14,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://Assets/oldman/ref/oldman_scan_0.png"
-dest_files=["res://.godot/imported/oldman_scan_0.png-ad5f154172e0aec2c48bf4ad384864a5.s3tc.ctex"]
+source_file="res://assets/oldman/ref/oldman_scan_0.png"
+dest_files=["res://.godot/imported/oldman_scan_0.png-87e4392dd328f638e09e0b2d460443a8.s3tc.ctex"]
 
 [params]
 

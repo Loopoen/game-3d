@@ -111,8 +111,28 @@ var _scare_jump_yaw: float = 0.0
 var _scare_white: float = 0.0
 var _scare_black: float = 0.0
 var _scare_overlay: ColorRect
+var _scare_mat: ShaderMaterial
 var _scare_flash_omni: OmniLight3D
 var _scare_body: Node3D
+var _scare_rim: OmniLight3D
+var _eye_mats: Array[BaseMaterial3D] = []
+var _face_mats: Array[BaseMaterial3D] = []
+var _face_orig: Array = []
+const EYE_ENERGY_BASE := 1.6
+var _scare_grain: float = 0.0
+var _scare_vignette: float = 0.0
+var _scare_aberration: float = 0.0
+var _scare_fear: float = 0.0
+var _scare_eye: float = 1.0          # he so phat sang mat: 0 = nham mat, 1 = binh thuong, >1 = ruc sang
+var _scare_pale: float = 0.0         # 0..1 da mat xac xanh tai
+var _scare_void: float = 0.0         # 1 = mat dien hoan toan (ambient/moon/suong/sao tat sach, chi con mat phat sang)
+var _scare_void_target: float = 0.0
+var _scare_blackout_t0: float = 0.0
+var _scare_black_step: int = -1
+var _scare_crack_step: int = -1
+var _flicker: float = 1.0
+var _flicker_base: float = 1.0
+var _hl_a: float = 1.0
 var _pre_scare_started: bool = false
 var _world_env: Environment
 var _moon: DirectionalLight3D
@@ -888,6 +908,7 @@ func _setup_old_man() -> void:
 	rim.position = Vector3(0.55, 2.15, 0.25)
 	rim.shadow_enabled = false
 	old_man.add_child(rim)
+	_scare_rim = rim
 
 
 func _setup_player() -> void:
@@ -1007,6 +1028,7 @@ func _update_old_man(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_update_flicker(delta)
 	match phase:
 		"ride":
 			var remain: float = END_Y - ride_y
@@ -1085,24 +1107,107 @@ func _setup_scare_fx() -> void:
 	layer.layer = 100
 	add_child(layer)
 	_scare_overlay = ColorRect.new()
-	_scare_overlay.color = Color(1, 1, 1, 0)
+	_scare_overlay.color = Color(1, 1, 1, 1)
 	_scare_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_scare_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scare_overlay.visible = false
+	_scare_mat = ShaderMaterial.new()
+	_scare_mat.shader = load("res://Assets/Shaders/scare_fx.gdshader")
+	_scare_overlay.material = _scare_mat
 	layer.add_child(_scare_overlay)
 	_scare_flash_omni = OmniLight3D.new()
-	_scare_flash_omni.light_color = Color(1.0, 0.94, 0.88)
+	_scare_flash_omni.light_color = Color(0.80, 0.95, 0.88)
 	_scare_flash_omni.light_energy = 0.0
-	_scare_flash_omni.omni_range = 2.6
-	_scare_flash_omni.omni_attenuation = 0.9
-	_scare_flash_omni.shadow_enabled = false
+	_scare_flash_omni.omni_range = 2.4
+	_scare_flash_omni.omni_attenuation = 1.15
+	_scare_flash_omni.shadow_enabled = true
 	_scare_flash_omni.visible = false
 	add_child(_scare_flash_omni)
+	_prepare_old_man_materials()
+
+func _prepare_old_man_materials() -> void:
+	# Tach rieng vat lieu mat tren dau ong gia de dieu khien luc hut: long den ruc sang, da xac xanh tai
+	if old_man == null:
+		return
+	var head := old_man.get_node_or_null("Head") as MeshInstance3D
+	if head == null or head.mesh == null:
+		return
+	for s in head.mesh.get_surface_count():
+		var m := head.mesh.surface_get_material(s) as BaseMaterial3D
+		if m == null:
+			continue
+		var rn: String = m.resource_name
+		if rn == "M_Eye":
+			var d := m.duplicate() as BaseMaterial3D
+			d.emission_enabled = true
+			d.emission = Color(0.80, 0.92, 1.0)
+			d.emission_energy_multiplier = EYE_ENERGY_BASE
+			head.set_surface_override_material(s, d)
+			_eye_mats.append(d)
+		elif rn == "M_Skin" or rn == "M_SkinPlain" or rn == "M_SkinLidLower":
+			var d2 := m.duplicate() as BaseMaterial3D
+			head.set_surface_override_material(s, d2)
+			_face_mats.append(d2)
+			_face_orig.append([d2.albedo_color, d2.roughness])
+
+func _apply_old_man_fx() -> void:
+	for d in _eye_mats:
+		d.emission_energy_multiplier = EYE_ENERGY_BASE * _scare_eye
+	var pale := Color(0.50, 0.56, 0.50)
+	for i in _face_mats.size():
+		var d: BaseMaterial3D = _face_mats[i]
+		var o: Array = _face_orig[i]
+		d.albedo_color = (o[0] as Color).lerp(pale, _scare_pale)
+		d.roughness = lerpf(float(o[1]), 0.30, _scare_pale)
+
+func _push_screen_fx() -> void:
+	if _scare_mat != null:
+		var b: float = clampf(_scare_black, 0.0, 1.0)
+		_scare_mat.set_shader_parameter("white", clampf(_scare_white, 0.0, 1.0))
+		_scare_mat.set_shader_parameter("black", b)
+		_scare_mat.set_shader_parameter("grain", _scare_grain * (1.0 - b))
+		_scare_mat.set_shader_parameter("vignette", _scare_vignette)
+		_scare_mat.set_shader_parameter("aberration", _scare_aberration)
+		_scare_mat.set_shader_parameter("fear", _scare_fear)
+	if _scare_overlay != null:
+		_scare_overlay.visible = _scare_white > 0.004 or _scare_black > 0.004 or _scare_grain > 0.004 \
+				or _scare_vignette > 0.004 or _scare_aberration > 0.004 or _scare_fear > 0.004
+
+# Dat ong gia ngay truoc camera (mat huong ve camera), chan cham dat
+func _place_old_front(dist: float, lateral: float = 0.0) -> void:
+	if old_man == null or Game.player == null:
+		return
+	var cam: Camera3D = Game.player.camera
+	var b: Basis = cam.global_transform.basis
+	var fwd := Vector3(-b.z.x, 0.0, -b.z.z).normalized()
+	var right := Vector3(b.x.x, 0.0, b.x.z).normalized()
+	var tgt: Vector3 = cam.global_transform.origin + fwd * dist + right * lateral
+	tgt.y = 0.0
+	old_man.position = tgt
+	old_man.rotation = Vector3(0.0, atan2(fwd.x, fwd.z), 0.0)
+	if _scare_body != null:
+		_scare_body.rotation = Vector3.ZERO
+
+# Vung sang lanh hat tu phia sau lung ong gia (tao bong do) - 'back' = cach lung bao nhieu met
+func _aim_scare_rim(back: float, energy: float) -> void:
+	if _scare_rim == null or old_man == null or Game.player == null:
+		return
+	var cam: Camera3D = Game.player.camera
+	var b: Basis = cam.global_transform.basis
+	var fwd := Vector3(-b.z.x, 0.0, -b.z.z).normalized()
+	_scare_rim.visible = energy > 0.01
+	if energy <= 0.01:
+		return
+	_scare_rim.global_position = old_man.global_position + fwd * back + Vector3(0.0, 1.35 + back * 0.5, 0.0)
+	_scare_rim.omni_range = 3.4
+	_scare_rim.omni_attenuation = 1.1
+	_scare_rim.light_energy = energy
 
 
 func _set_headlights(a: float, b: float, c: float) -> void:
+	_hl_a = a
 	if headlight != null:
-		headlight.light_energy = HEADLIGHT_BASE * a
+		headlight.light_energy = HEADLIGHT_BASE * a * _flicker
 		headlight.visible = a > 0.001
 	if dash_light != null:
 		dash_light.light_energy = 0.22 * b
@@ -1110,6 +1215,42 @@ func _set_headlights(a: float, b: float, c: float) -> void:
 	if tail_light != null:
 		tail_light.light_energy = 0.28 * c
 		tail_light.visible = c > 0.001
+
+# Den pha chap chon dan khi lai gan ong gia; luc hut thi giat nhu dien chap (nhao dan, tut giong, co luc tat han)
+func _update_flicker(delta: float) -> void:
+	var target := 1.0
+	var scare_light: bool = false
+	if _scare_active:
+		match _scare_phase:
+			"figure", "head":
+				target = 0.52
+				scare_light = true
+			"blackout", "jump":
+				target = 0.0
+			_:
+				target = 1.0
+	elif phase == "ride" and _ride_stage == "silence" and _pre_scare_started and not _scare_done:
+		target = 0.9
+	_flicker_base = move_toward(_flicker_base, target, delta * (5.0 if target < _flicker_base else 1.6))
+	var f := 1.0
+	if scare_light:
+		# nhao lanh: hai tan so lech nhau + thoi gian tut manh ngau nhien
+		var n: float = sin(_t * 41.0) * sin(_t * 17.3 + 1.1) + 0.6 * sin(_t * 71.0) + 0.35 * sin(_t * 113.0 + 0.4)
+		f = 0.72 + 0.28 * clampf(n * 0.5 + 0.5, 0.0, 1.0)
+		if fmod(_t * 1.13, 1.0) > 0.92:
+			f *= 0.22
+		elif fmod(_t * 0.61, 1.0) > 0.955:
+			f *= 0.45
+	elif phase == "ride" and _ride_stage == "silence" and _pre_scare_started and not _scare_done:
+		f = 0.93 + 0.07 * sin(_t * 23.0) * sin(_t * 7.1)
+		if fmod(_t * 0.37, 1.0) > 0.962:
+			f *= 0.5
+	if _scare_active:
+		_flicker = _flicker_base * f
+	else:
+		_flicker = lerpf(_flicker, _flicker_base * f, clampf(delta * 8.0, 0.0, 1.0))
+	if headlight != null and _hl_a > 0.001:
+		headlight.light_energy = HEADLIGHT_BASE * _hl_a * _flicker
 
 
 func _place_old_dynamic(d: float, lateral: float, yaw: float) -> void:
@@ -1128,6 +1269,13 @@ func _restore_old_man_roadside() -> void:
 		_scare_body.rotation = Vector3.ZERO
 	if old_head != null:
 		old_head.rotation = Vector3(0.0, 0.0, _head_tilt)
+	if _scare_rim != null:
+		_scare_rim.visible = true
+		_scare_rim.position = Vector3(0.55, 2.15, 0.25)
+		_scare_rim.light_color = Color(0.52, 0.66, 0.96)
+		_scare_rim.light_energy = 0.30
+		_scare_rim.omni_range = 4.2
+		_scare_rim.omni_attenuation = 1.3
 
 
 func _trigger_scare() -> void:
@@ -1138,6 +1286,16 @@ func _trigger_scare() -> void:
 	_scare_white = 0.0
 	_scare_black = 0.0
 	_scare_shake = 0.0
+	_scare_grain = 0.0
+	_scare_vignette = 0.0
+	_scare_aberration = 0.0
+	_scare_fear = 0.0
+	_scare_eye = 1.0
+	_scare_pale = 0.0
+	_scare_void = 0.0
+	_scare_void_target = 0.0
+	_scare_black_step = -1
+	_scare_crack_step = -1
 	_scare_sequence()
 
 
@@ -1146,21 +1304,29 @@ func _scare_sequence() -> void:
 	if p == null:
 		_scare_active = false
 		return
-	# --- 1) Ong gia dung giua duong, quay lung lai, duoi anh den pha
+	# --- 1) Ong gia dung giua duong, quay lung lai; den pha chap chon, bong do lanh phia sau lung
 	_scare_phase = "figure"
+	print("SCARE_PHASE figure t=%s ms=%s" % [str(_t), str(Time.get_ticks_msec())])
 	_scare_t = 0.0
-	_scare_speed_target = 1.6
-	_scare_fov_target = _scare_fov_base - 7.0
+	_scare_speed_target = 1.4
+	_scare_fov_target = _scare_fov_base - 9.0
 	p.set_mode("locked")
+	_scare_grain = 0.22
+	_scare_vignette = 0.45
+	_scare_fear = 0.2
 	Audio.set_loop_volume("crickets", -60.0, 0.06)
 	Audio.set_loop_volume("wind", -34.0, 0.32)
 	Audio.set_loop_volume("engine", -17.0, 0.25)
 	Audio.loop("heartbeat", -4.0, 0.2)
-	Audio.set_loop_volume("heartbeat", -2.0, 1.0)
+	Audio.set_loop_volume("heartbeat", -1.0, 0.9)
+	Audio.loop("drone", -34.0, 0.4)
+	Audio.set_loop_volume("drone", -22.0, 1.8)
+	if _scare_rim != null:
+		_scare_rim.light_color = Color(0.40, 0.58, 1.0)
 	var d_fig: float = maxf(ride_y + 15.0, OLD_MAN_Y - 36.0)
 	_place_old_dynamic(d_fig, 0.0, 0.0)       # huong -Z: lung quay ve phia xe
 	if old_head != null:
-		old_head.rotation = Vector3(0.14, 0.0, 0.04)
+		old_head.rotation = Vector3(0.20, 0.0, 0.05)
 	if _scare_body != null:
 		_scare_body.rotation = Vector3.ZERO
 	# keo goc nhin ve thang truoc
@@ -1171,55 +1337,76 @@ func _scare_sequence() -> void:
 		if _scare_active:
 			p.set_view(lerp_angle(y0, 0.0, a), lerpf(pt0, deg_to_rad(-1.5), a))
 	, 0.0, 1.0, 0.5)
-	await get_tree().create_timer(1.75).timeout
+	await get_tree().create_timer(2.1).timeout
 	if not is_inside_tree() or not _scare_active:
 		return
-	# --- 2) Dau ngoac 180 do nhin nguoc lai, giat cuc tung don, xe cham dan
+	# --- 2) Dung yen mot nhip, roi co giat: dau ngoac 180 do tung don, mat bat sang, da tai dan
 	_scare_phase = "head"
+	print("SCARE_PHASE head t=%s ms=%s" % [str(_t), str(Time.get_ticks_msec())])
 	_scare_head_t0 = _scare_t
-	_scare_speed_target = 0.4
-	_scare_fov_target = _scare_fov_base - 19.0
-	Audio.play("cough", -9.0, 0.78)
-	Audio.loop("breath", -16.0, 0.5)
-	Audio.set_loop_volume("breath", -8.0, 1.2)
-	await get_tree().create_timer(1.6).timeout
+	_scare_crack_step = -1
+	_scare_speed_target = 0.22
+	_scare_fov_target = _scare_fov_base - 22.0
+	Audio.play("cough", -6.0, 0.62)
+	Audio.loop("breath", -16.0, 0.4)
+	Audio.set_loop_volume("breath", -6.0, 1.0)
+	await get_tree().create_timer(3.3).timeout
 	if not is_inside_tree() or not _scare_active:
 		return
-	# --- 3) Mat dien dot ngot: den pha tat phut, tieng tho tat ngang, toi om
+	# --- 3) Mat dien dot ngot: den pha tat phut, tieng tho tat ngang, toi om.
+	#        Trong bong toi chi con hai con mat: tat (nham), roi bat lai - moi lan lai gan hon
 	_scare_phase = "blackout"
-	_scare_t = 0.0
+	print("SCARE_PHASE blackout t=%s ms=%s" % [str(_t), str(Time.get_ticks_msec())])
+	_scare_blackout_t0 = _scare_t
+	_scare_black_step = -1
 	_scare_speed_target = 0.0
-	Audio.stop_loop("breath", 0.12)
+	Audio.stop_loop("breath", 0.1)
+	Audio.stop_loop("heartbeat", 0.05)
 	_set_headlights(0.0, 0.0, 0.0)
 	_scare_dim_target = 1.0
+	_scare_void_target = 1.0
+	_scare_fov_target = _scare_fov_base - 26.0
+	_scare_grain = 0.12
+	_scare_vignette = 0.7
+	_scare_fear = 0.5
+	_aim_scare_rim(0.5, 0.0)
 	Game.ui.hud.show_hint(0.05)
-	Audio.play("click", -6.0, 0.6)
-	Audio.set_loop_volume("engine", -60.0, 0.1)
-	Audio.set_loop_volume("heartbeat", -1.0, 0.25)
-	await get_tree().create_timer(0.2).timeout
-	if not is_inside_tree():
-		return
-	_scare_black = 1.0
-	await get_tree().create_timer(0.68).timeout
+	Audio.play("click", -6.0, 0.55)
+	Audio.set_loop_volume("engine", -60.0, 0.08)
+	Audio.set_loop_volume("drone", -9.0, 1.6)
+	await get_tree().create_timer(0.22).timeout
 	if not is_inside_tree() or not _scare_active:
 		return
-	# --- 4) GIAT MINH: mat doi dien ngay sat mat camera, chop sang, rung man hinh
+	Audio.play("riser", -5.0, 1.0)
+	await get_tree().create_timer(1.93).timeout
+	if not is_inside_tree() or not _scare_active:
+		return
+	# --- 4) GIAT MINH: mat doi dien ngay sat mat camera, den hat tu duoi len (bong do), chop sang, rung man hinh
 	_scare_phase = "jump"
+	print("SCARE_PHASE jump t=%s ms=%s" % [str(_t), str(Time.get_ticks_msec())])
 	if bike != null:
 		bike.visible = false
 	_scare_t = 0.0
 	_scare_jump_t0 = 0.0
+	_scare_void_target = 0.0
 	_scare_black = 0.0
-	_scare_white = 0.38
+	_scare_white = 0.34
 	_scare_flash_on = true
 	_scare_dim_target = 1.0
-	_scare_fov_target = _scare_fov_base + 17.0
-	_scare_shake = 0.085
-	_scare_shake_hold = 0.034
-	_scare_shake_rate = 0.05
-	Audio.play("scare_sting", 0.0, 1.0)
-	Audio.play("gasp", -1.0, 0.88)
-	Audio.set_loop_volume("heartbeat", 2.0, 0.1)
+	_scare_fov_target = _scare_fov_base + 24.0
+	_scare_shake = 0.12
+	_scare_shake_hold = 0.045
+	_scare_shake_rate = 0.06
+	_scare_eye = 8.0
+	_scare_pale = 1.0
+	_scare_grain = 0.75
+	_scare_vignette = 0.85
+	_scare_aberration = 0.8
+	_scare_fear = 0.85
+	Audio.play("scare_sting", 0.0, 0.86)
+	Audio.play("gasp", -1.0, 0.8)
+	Audio.play("neck_crack", -4.0, 1.3)
+	Audio.set_loop_volume("drone", -4.0, 0.1)
 	_update_player_on_bike()
 	var cam: Camera3D = p.camera
 	var cb: Basis = cam.global_transform.basis
@@ -1227,14 +1414,15 @@ func _scare_sequence() -> void:
 	_scare_jump_fwd = Vector3(-cb.z.x, 0.0, -cb.z.z).normalized()
 	_scare_jump_right = Vector3(cb.x.x, 0.0, cb.x.z).normalized()
 	_scare_jump_yaw = p.rotation.y + PI
-	p.set_view(0.0, deg_to_rad(5.0))
+	p.set_view(0.0, deg_to_rad(6.0))
 	if _scare_body != null:
 		_scare_body.rotation = Vector3.ZERO
 	if _scare_flash_omni != null:
 		_scare_flash_omni.visible = true
+		_scare_flash_omni.shadow_enabled = true
 	await get_tree().create_timer(0.5).timeout
 	if is_inside_tree():
-		Audio.play("gasp", -5.0, 1.14)
+		Audio.play("gasp", -6.0, 1.14)
 	await get_tree().create_timer(0.62).timeout
 	if not is_inside_tree():
 		return
@@ -1242,18 +1430,28 @@ func _scare_sequence() -> void:
 	_scare_flash_on = false
 	if _scare_flash_omni != null:
 		_scare_flash_omni.visible = false
+	if _scare_rim != null:
+		_scare_rim.visible = true
 	_scare_white = 0.0
 	_scare_black = 1.0
+	_scare_eye = 0.0
+	_scare_grain = 0.0
+	_scare_vignette = 0.0
+	_scare_aberration = 0.0
+	_scare_fear = 0.0
 	if bike != null:
 		bike.visible = true
 	_scare_shake_hold = 0.0
 	_scare_shake_rate = 0.14
 	_scare_fov_target = _scare_fov_base
 	Audio.stop_loop("heartbeat", 0.3)
+	Audio.stop_loop("drone", 0.3)
 	_restore_old_man_roadside()
 	_scare_phase = "after"
+	print("SCARE_PHASE after t=%s ms=%s" % [str(_t), str(Time.get_ticks_msec())])
 	_scare_t = 0.0
 	_scare_dim_target = 0.0
+	_scare_void_target = 0.0
 	await get_tree().create_timer(0.55).timeout
 	if not is_inside_tree():
 		return
@@ -1277,10 +1475,26 @@ func _scare_sequence() -> void:
 	_scare_speed_target = _silence_speed
 	_scare_shake = 0.0
 	_scare_dim = 0.0
+	_scare_void = 0.0
+	_scare_eye = 1.0
+	_scare_pale = 0.0
+	_scare_grain = 0.0
+	_scare_vignette = 0.0
+	_scare_aberration = 0.0
+	_scare_fear = 0.0
+	_apply_old_man_fx()
 	if _world_env != null:
 		_world_env.ambient_light_energy = ENV_AMB
+		_world_env.fog_density = 0.0095
 	if _moon != null:
 		_moon.light_energy = MOON_E
+	if star_dome != null:
+		star_dome.visible = true
+	if mist_particles != null:
+		mist_particles.visible = true
+	if fireflies_road != null:
+		fireflies_road.visible = true
+	_push_screen_fx()
 	if _scare_overlay != null:
 		_scare_overlay.visible = false
 	if p.camera != null:
@@ -1302,39 +1516,110 @@ func _update_scare(delta: float) -> void:
 	if p == null:
 		return
 	match _scare_phase:
-		"head":
+		"figure":
 			if old_head != null:
-				var u: float = clampf((_scare_t - _scare_head_t0) / 1.4, 0.0, 1.0)
-				var steps: float = 5.0
-				var s: float = floor(u * steps + 0.10 * sin(u * 31.0))
-				var f: float = clampf(s / steps + 0.035 * sin(_t * 46.0), 0.0, 1.0)
-				var e: float = f * f * (3.0 - 2.0 * f)
-				old_head.rotation.y = 3.40 * e
-				old_head.rotation.z = lerpf(0.04, 0.58, e) + 0.06 * sin(_t * 37.0) * e
-				old_head.rotation.x = lerpf(0.14, -0.20, e) + 0.03 * sin(_t * 29.0) * e
+				old_head.rotation = Vector3(0.20, 0.05 * sin(_t * 0.9), 0.05 + 0.03 * sin(_t * 0.7))
+			_aim_scare_rim(0.55, 1.15)
+		"head":
+			_aim_scare_rim(0.55, 1.35)
+			if old_head != null:
+				var u: float = _scare_t - _scare_head_t0
+				var yaw: float = 0.0
+				var tilt: float = 0.05
+				var pitch: float = 0.20
+				if u < 0.45:
+					# dung yen, dau hoi nghieng nhu dang lang nghe
+					yaw = 0.05 * sin(u * 4.0) - 0.04 * u
+					tilt = 0.05 + 0.06 * u
+				else:
+					var v: float = clampf((u - 0.45) / 1.5, 0.0, 1.0)
+					var steps: float = 5.0
+					var s: float = floor(v * steps + 0.10 * sin(v * 31.0))
+					var f: float = clampf(s / steps + 0.035 * sin(_t * 46.0), 0.0, 1.0)
+					var e: float = f * f * (3.0 - 2.0 * f)
+					yaw = 3.40 * e
+					tilt = lerpf(0.06, 0.92, e) + 0.07 * sin(_t * 41.0) * e
+					pitch = lerpf(0.20, -0.26, e) + 0.04 * sin(_t * 33.0) * e
+					# moi lan ngoac mot don: tieng cot ran rot + rung nhe camera
+					var st: int = int(s)
+					if st > _scare_crack_step:
+						_scare_crack_step = st
+						Audio.play("neck_crack", -8.0 + (5.0 if st >= 5 else 0.9 * st), 0.86 + 0.05 * st)
+						_scare_shake = maxf(_scare_shake, 0.012 + 0.004 * st)
+				# ngoac xong: mat bat sang, da mat tai xanh, nhin cheo
+				var turned: float = clampf((u - 1.95) / 0.45, 0.0, 1.0)
+				if turned > 0.0:
+					yaw += 0.03 * sin(_t * 43.0) * turned
+				_scare_eye = lerpf(_scare_eye, lerpf(1.0, 4.4, turned), clampf(delta * 10.0, 0.0, 1.0))
+				_scare_pale = maxf(_scare_pale, 0.55 * turned)
+				_scare_grain = 0.22 + 0.22 * turned
+				_scare_aberration = 0.25 * turned
+				_scare_fear = 0.2 + 0.35 * turned
+				old_head.rotation = Vector3(pitch, yaw, tilt)
+		"blackout":
+			const BO_ON := [0.55, 1.15, 1.62]
+			const BO_OFF := [0.98, 1.50, 9.0]
+			const BO_DIST := [10.5, 5.2, 2.1]
+			var bt: float = _scare_t - _scare_blackout_t0
+			var step: int = -1
+			for i in 3:
+				if bt >= float(BO_ON[i]) and bt < float(BO_OFF[i]):
+					step = i
+			if step != _scare_black_step:
+				_scare_black_step = step
+				if step >= 0:
+					_place_old_front(float(BO_DIST[step]))
+					Audio.play("step1", -26.0 + 9.0 * step, 0.52 + 0.10 * step)
+					# moi lan hien gan hon, mat do hon
+					_scare_eye = 4.0 + 1.6 * step
+				else:
+					_scare_eye = 0.0
+			_scare_pale = maxf(_scare_pale, lerpf(0.55, 1.0, clampf((bt - 1.62) / 0.4, 0.0, 1.0)))
+			_scare_aberration = 0.15 + 0.35 * clampf(bt / 2.0, 0.0, 1.0)
+			if old_head != null:
+				old_head.rotation = Vector3(0.08 + 0.05 * sin(_t * 37.0), 0.10 * sin(_t * 17.0), 0.34 + 0.24 * sin(_t * 11.0))
+			if _scare_rim != null:
+				_scare_rim.visible = false
 		"jump":
 			if old_man != null and old_head != null:
 				var j: float = _scare_t - _scare_jump_t0
-				var lean: float = clampf(j / 1.05, 0.0, 1.0)
-				var dist: float = lerpf(0.58, 0.40, lean * lean)
-				var jx: float = -0.020 + 0.022 * sin(_t * 47.0) * (0.35 + 0.65 * lean)
-				var jy: float = 0.035 + 0.016 * sin(_t * 61.0 + 1.0) * (0.35 + 0.65 * lean)
-				old_man.position = _scare_jump_base_cam + _scare_jump_fwd * dist - Vector3(0.0, 1.575, 0.0) + _scare_jump_right * jx + Vector3(0.0, jy, 0.0)
-				old_man.rotation = Vector3(0.0, _scare_jump_yaw, 0.0)
+				var lean: float = clampf(j / 0.85, 0.0, 1.0)
+				var dist: float = lerpf(0.62, 0.35, lean * lean)
+				var jx: float = 0.018 * sin(_t * 47.0) * (0.35 + 0.65 * lean)
+				var jy: float = 0.030 * sin(_t * 61.0 + 1.0) * (0.35 + 0.65 * lean)
+				old_man.position = _scare_jump_base_cam + _scare_jump_fwd * dist - Vector3(0.0, 1.56, 0.0) + _scare_jump_right * jx + Vector3(0.0, jy, 0.0)
+				old_man.rotation = Vector3(0.0, _scare_jump_yaw + 0.05 * sin(_t * 17.0) * lean, 0.0)
 				if _scare_body != null:
-					_scare_body.rotation = Vector3(0.06 + 0.16 * lean, 0.0, -0.10 + 0.03 * sin(_t * 31.0))
-				old_head.rotation = Vector3(-0.09 - 0.07 * sin(_t * 53.0) * lean, 0.12 * sin(_t * 39.0) * lean,
-						0.26 + 0.13 * sin(_t * 43.0 + 0.5) + 0.08 * lean)
+					_scare_body.rotation = Vector3(0.10 + 0.20 * lean, 0.0, -0.08 + 0.03 * sin(_t * 31.0))
+				old_head.rotation = Vector3(-0.05 - 0.05 * sin(_t * 53.0) * lean, 0.10 * sin(_t * 39.0) * lean,
+						0.30 + 0.10 * sin(_t * 43.0 + 0.5) + 0.14 * lean)
 				if _scare_flash_omni != null and _scare_flash_on:
-					_scare_flash_omni.global_position = _scare_jump_base_cam + _scare_jump_fwd * 0.05 + _scare_jump_right * 0.24 + Vector3(0.0, -0.06, 0.0)
-					_scare_flash_omni.light_energy = 1.55 + 0.3 * sin(_t * 57.0) + 0.18 * sin(_t * 83.0)
-				var wf: float = maxf(1.0 - lean, 0.0)
-				_scare_white = 0.38 * wf * wf * wf * wf * wf * wf * wf * wf
+					# den hat tu duoi cam len mat: ham, hong mat toi om, chin sang gif
+					_scare_flash_omni.global_position = old_man.global_position + Vector3(0.0, 1.14 + jy, 0.0) - _scare_jump_fwd * 0.36 + _scare_jump_right * 0.05
+					_scare_flash_omni.light_energy = 0.95 + 0.22 * sin(_t * 57.0) + 0.12 * sin(_t * 83.0)
+				_scare_eye = 8.0 + 2.5 * sin(_t * 67.0)
+				_scare_aberration = 0.7 + 0.22 * sin(_t * 53.0)
+				var wf: float = maxf(1.0 - j / 0.20, 0.0)
+				_scare_white = 0.34 * wf * wf * wf
+		"after":
+			# hoi suc: mat bo phat, da tro lai binh thuong
+			_scare_eye = move_toward(_scare_eye, 1.0, delta * 1.4)
+			_scare_pale = move_toward(_scare_pale, 0.0, delta * 1.8)
 	_scare_dim = move_toward(_scare_dim, _scare_dim_target, delta * (4.5 if _scare_dim_target > _scare_dim else 1.6))
+	_scare_void = move_toward(_scare_void, _scare_void_target, delta * (5.0 if _scare_void_target > _scare_void else 1.2))
 	if _world_env != null:
-		_world_env.ambient_light_energy = lerpf(ENV_AMB, 0.07, _scare_dim)
+		_world_env.ambient_light_energy = lerpf(ENV_AMB, 0.07, _scare_dim) * (1.0 - _scare_void)
+		_world_env.fog_density = 0.0095 * (1.0 - _scare_void)
 	if _moon != null:
-		_moon.light_energy = lerpf(MOON_E, 0.05, _scare_dim)
+		_moon.light_energy = lerpf(MOON_E, 0.05, _scare_dim) * (1.0 - _scare_void)
+	var sky_vis: bool = _scare_void < 0.55
+	if star_dome != null:
+		star_dome.visible = sky_vis
+	if mist_particles != null:
+		mist_particles.visible = sky_vis
+	if fireflies_road != null:
+		fireflies_road.visible = sky_vis
+	_apply_old_man_fx()
 	# rung camera + fov
 	if p.camera != null:
 		_scare_shake = move_toward(_scare_shake, _scare_shake_hold, _scare_shake_rate * delta)
@@ -1347,18 +1632,7 @@ func _update_scare(delta: float) -> void:
 			p.camera.v_offset = 0.0
 			p.camera.rotation.z = 0.0
 		p.camera.fov = lerpf(p.camera.fov, _scare_fov_target, clampf(delta * 16.0, 0.0, 1.0))
-	# lop phu trang (chop sang) / den (mat dien)
-	if _scare_overlay != null:
-		var wa: float = clampf(_scare_white, 0.0, 1.0)
-		var ba: float = clampf(_scare_black, 0.0, 1.0)
-		if wa >= ba and wa > 0.004:
-			_scare_overlay.color = Color(1.0, 0.97, 0.92, wa)
-			_scare_overlay.visible = true
-		elif ba > 0.004:
-			_scare_overlay.color = Color(0.0, 0.0, 0.0, ba)
-			_scare_overlay.visible = true
-		else:
-			_scare_overlay.visible = false
+	_push_screen_fx()
 
 
 func _update_walk_home(delta: float) -> void:
