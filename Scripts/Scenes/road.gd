@@ -150,9 +150,11 @@ static func road_dx(y: float) -> float:
 
 
 func _ready() -> void:
+	if _needs_bootstrap("road"):
+		return
 	Game.busy = false
 	Game.set_objectives([])
-	load_model("res://Assets/Models/road.glb")
+	_adopt_or_load_model()
 	_setup_env()
 	_setup_stars()
 	_setup_mist_and_fireflies()
@@ -179,6 +181,51 @@ func _ready() -> void:
 	Game.set_mouse_captured(true)
 	Game.ui.hud.show_hint(9.0, "Di chuyển chuột để quan sát xung quanh  ·  E / Space tiếp tục thoại")
 	_start_sequence()
+
+
+func _adopt_or_load_model() -> void:
+	# Neu Road.tscn da dat san road_fix.glb lam con "road_fix" thi dung luon, khong nap trung
+	var existing := get_node_or_null("road_fix") as Node3D
+	if existing == null:
+		load_model("res://Assets/Models/road_fix.glb")
+	else:
+		model = existing
+		model.name = "Model"
+		model.transform = Transform3D.IDENTITY
+		model.top_level = false
+		for c in model.get_children():
+			var nm := String(c.name)
+			if nm.begins_with("MARK_"):
+				marks[nm.substr(5)] = c
+	_fix_night_foliage()
+
+
+func _fix_night_foliage() -> void:
+	# La cay / co trong road_fix.glb co emissive (tu phat sang) -> ban dem sang ruc.
+	# Tat emission va lam toi mau la/co cho hop voi canh dem (giu y nguyen cua so sang h_win_lit).
+	if model == null:
+		return
+	var cache := {}
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if src == null:
+				continue
+			var nm := src.resource_name.to_lower()
+			if not (nm.contains("leaf") or nm.contains("grass") or nm.contains("tuft") or nm.contains("rice")):
+				continue
+			var key := "%d:%d" % [mi.mesh.get_instance_id(), s]
+			var mat: StandardMaterial3D = cache.get(key)
+			if mat == null:
+				mat = src.duplicate() as StandardMaterial3D
+				mat.emission_enabled = false
+				var c := mat.albedo_color
+				mat.albedo_color = Color(c.r * 0.55, c.g * 0.62, c.b * 0.55, c.a)
+				cache[key] = mat
+			mi.set_surface_override_material(s, mat)
 
 
 func _setup_env() -> void:

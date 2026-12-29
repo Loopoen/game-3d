@@ -12,6 +12,7 @@ var busy: bool = false   # dang co hoi thoai / overlay chiem quyen dieu khien
 var flags: Dictionary = {}
 var objectives: Array = []   # [{id, text, done}]
 var current_scene_id: String = "room"
+var direct_scene: String = ""   # chay le canh (F6) -> Main vao thang canh nay
 var _saved_modal: String = ""
 
 

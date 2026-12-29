@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://d0lcfg8wcw00a"]
 
-[ext_resource type="Script" path="res://Scripts/Scenes/room.gd" id="1"]
+[ext_resource type="Script" uid="uid://nmhoopa0fg6d" path="res://Scripts/Scenes/room.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://l1oe44g7mmya" path="res://Assets/Models/room.glb" id="2_nn86p"]
 
-[node name="Room" type="Node3D"]
+[node name="Room" type="Node3D" unique_id=241495361]
 script = ExtResource("1")
+
+[node name="room" parent="." unique_id=527322684 instance=ExtResource("2_nn86p")]

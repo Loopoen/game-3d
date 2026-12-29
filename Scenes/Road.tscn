@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cbk5go7iob0jk"]
 
-[ext_resource type="Script" path="res://Scripts/Scenes/road.gd" id="1"]
+[ext_resource type="Script" uid="uid://b5gh1t3wbc1e0" path="res://Scripts/Scenes/road.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://e3wrfnqhc24w" path="res://Assets/Models/road_fix.glb" id="2_xpn0r"]
 
-[node name="Road" type="Node3D"]
+[node name="Road" type="Node3D" unique_id=1593365327]
 script = ExtResource("1")
+
+[node name="road_fix" parent="." unique_id=1153575189 instance=ExtResource("2_xpn0r")]

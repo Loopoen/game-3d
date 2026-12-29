@@ -27,8 +27,10 @@ var _phone_taken: bool = false
 
 
 func _ready() -> void:
+	if _needs_bootstrap("room"):
+		return
 	Game.busy = false
-	load_model("res://Assets/Models/room.glb")
+	_adopt_or_load_model()
 	_setup_door_and_corridor()
 	fan_blades = node_named("FanBlades")
 	for gn in ["WinGlass_L", "WinGlass_R"]:
@@ -53,6 +55,33 @@ func _ready() -> void:
 	Game.ui.hud.show_hint(16.0)
 	_intro()
 
+
+func _adopt_or_load_model() -> void:
+	# Neu Room.tscn da dat san room.glb lam con "room" thi dung luon, khong nap trung
+	var existing := get_node_or_null("room") as Node3D
+	if existing == null:
+		load_model("res://Assets/Models/room.glb")
+		return
+	model = existing
+	model.name = "Model"
+	model.transform = Transform3D.IDENTITY
+	model.top_level = false
+	for c in model.get_children():
+		var nm := String(c.name)
+		if nm.begins_with("MARK_"):
+			marks[nm.substr(5)] = c
+	_disable_model_extras()
+
+func _disable_model_extras() -> void:
+	# room.glb co san den + camera Blender (cuong do rat lon) -> tat de khong chay trang phong
+	if model == null:
+		return
+	for n in model.find_children("*", "Light3D", true, false):
+		if n is Light3D:
+			(n as Light3D).visible = false
+	for n in model.find_children("*", "Camera3D", true, false):
+		(n as Camera3D).current = false
+		(n as Camera3D).visible = false
 
 func _setup_door_and_corridor() -> void:
 	# Gom canh cua + tay nam xoay quanh ban le tai X=0.35, Y=-1.85

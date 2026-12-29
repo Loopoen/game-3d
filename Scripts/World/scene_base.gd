@@ -13,6 +13,16 @@ static func bp(x: float, y: float, z: float) -> Vector3:
 	return Vector3(x, z, -y)
 
 
+func _needs_bootstrap(scene_key: String) -> bool:
+	## Canh bi chay le (F6 tren Room.tscn / Road.tscn) thi chua co Main, nguoi choi, UI.
+	## Khi do chuyen sang Main.tscn va vao thang canh nay de game chay day du.
+	if Game.player != null and Game.ui != null:
+		return false
+	Game.direct_scene = scene_key
+	get_tree().call_deferred("change_scene_to_file", "res://Scenes/Main.tscn")
+	return true
+
+
 func load_model(path: String) -> Node3D:
 	var ps: PackedScene = load(path)
 	if ps == null:

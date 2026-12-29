@@ -30,6 +30,10 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scene="):
 			start_id = a.substr(8)
+	# Canh tu goi Main khi bi chay le (F6 tren Room.tscn / Road.tscn)
+	if Game.direct_scene != "":
+		start_id = Game.direct_scene
+		Game.direct_scene = ""
 	start_new_game(start_id)
 	# Tien ich thu nghiem: godot --path . -- --scene=hospital
 	for a in OS.get_cmdline_user_args():
