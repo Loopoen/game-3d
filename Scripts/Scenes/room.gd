@@ -32,6 +32,7 @@ func _ready() -> void:
 	Game.busy = false
 	_adopt_or_load_model()
 	_setup_door_and_corridor()
+	_scale_standing_fan(0.68)
 	fan_blades = node_named("FanBlades")
 	for gn in ["WinGlass_L", "WinGlass_R"]:
 		var gnd := node_named(gn)
@@ -41,8 +42,8 @@ func _ready() -> void:
 		var snd := node_named(sn)
 		if snd != null and snd is GeometryInstance3D:
 			(snd as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_wallet_nodes = [node_named("Wallet"), node_named("WalletFlap")]
-	_phone_nodes = [node_named("Phone"), node_named("PhoneScreen")]
+	_wallet_nodes = [node_named("Wallet"), node_named("WalletFlap"), node_named("WalletCard")]
+	_phone_nodes = [node_named("Phone"), node_named("PhoneScreen"), node_named("PhoneCase")]
 	spawn_player("Start", 0.0)
 	_build_collision()
 	_build_lights()
@@ -82,6 +83,32 @@ func _disable_model_extras() -> void:
 	for n in model.find_children("*", "Camera3D", true, false):
 		(n as Camera3D).current = false
 		(n as Camera3D).visible = false
+
+func _scale_standing_fan(scale_factor: float) -> void:
+	if model == null:
+		return
+	# Quat dung trong room.glb nam trong node goc Sketchfab_model_002 (chua fan_blue_5), tam da dat sat san
+	var fan_root := node_named("Sketchfab_model_002")
+	if fan_root == null:
+		var fb := node_named("fan_blue_5")
+		if fb != null and fb.get_parent() != null and fb.get_parent().get_parent() != null:
+			fan_root = fb.get_parent().get_parent().get_parent() as Node3D
+	if fan_root != null:
+		fan_root.scale *= scale_factor
+		return
+	var fan_base := node_named("FanBase")
+	if fan_base == null:
+		return
+	var pivot := Node3D.new()
+	pivot.name = "FanPivot"
+	model.add_child(pivot)
+	pivot.global_position = bp(-0.45, 1.2, 0.0)
+	for n in model.find_children("Fan*", "Node3D", true, false):
+		var n3 := n as Node3D
+		if n3 != null and n3 != pivot:
+			n3.reparent(pivot, true)
+	pivot.scale = Vector3.ONE * scale_factor
+
 
 func _setup_door_and_corridor() -> void:
 	# Gom canh cua + tay nam xoay quanh ban le tai X=0.35, Y=-1.85
@@ -136,7 +163,7 @@ func _build_collision() -> void:
 	col_bl(-1.45, -1.5, 0.975, 1.02, 0.6, 1.95)  # tu quan ao
 	col_bl(1.775, 0.975, 0.38, 0.67, 1.57, 0.76) # ban lam viec
 	col_bl(1.02, 0.95, 0.45, 0.46, 0.46, 0.9)    # ghe
-	col_bl(-0.45, 1.2, 0.6, 0.34, 0.34, 1.2)     # quat dung
+	col_bl(-0.45, 1.2, 0.45, 0.26, 0.26, 0.90)   # quat dung (da thu nho hop thuc te)
 	col_bl(-1.2, 0.22, 0.2, 0.6, 0.5, 0.4)       # hop nhua + ghe nhua
 	col_bl(1.68, -1.62, 0.25, 0.32, 0.22, 0.5)   # ba lo
 
@@ -154,11 +181,21 @@ func _build_lights() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.05
-	# den ban: chao den chieu xuong mat ban (khong dot trang tran)
+	# den ban: chao den chieu xuong mat ban + anh sang toa am tu den ban (co bong do lien tuc)
 	lamp_light = add_spot(bp(1.90, 1.435, 1.133), bp(1.70, 1.08, 0.78), Color(1.0, 0.72, 0.42), 2.45, 4.8, 56.0, true, 1.5)
 	lamp_light.light_specular = 0.7
 	lamp_light.shadow_blur = 1.5
-	add_omni(bp(1.86, 1.50, 1.10), Color(1.0, 0.74, 0.45), 0.45, 2.6, false, 1.4)
+	var desk_omni := add_omni(bp(1.86, 1.50, 1.10), Color(1.0, 0.74, 0.45), 0.68, 6.4, true, 1.25)
+	desk_omni.shadow_blur = 1.8
+	desk_omni.shadow_bias = 0.04
+	# Tat han bong den tran (CeilBulb) chi giu den ban sang
+	var ceil_bulb := node_named("CeilBulb") as MeshInstance3D
+	if ceil_bulb != null:
+		var off_mat := StandardMaterial3D.new()
+		off_mat.albedo_color = Color(0.55, 0.56, 0.58)
+		off_mat.roughness = 0.35
+		off_mat.emission_enabled = false
+		ceil_bulb.material_override = off_mat
 	# anh sang troi mua hat vao tu cua so (co bong song sat)
 	var win := add_spot(bp(3.3, 1.0, 1.9), bp(1.3, 0.2, 0.8), Color(0.48, 0.62, 1.0), 1.3, 7.0, 31.0, true, 1.0)
 	win.light_specular = 0.8
@@ -170,8 +207,6 @@ func _build_lights() -> void:
 	# den hanh lang: khong bat bong do (nang lam fps tut), gioi han bang cull layer 2 (xem _tag_corridor_layer)
 	var corr_light := add_omni(bp(0.80, -2.62, 2.50), Color(0.72, 0.86, 1.0), 1.35, 4.4, false, 1.25)
 	corr_light.light_cull_mask = 2
-	# anh sang hang tan nhe (bounce)
-	add_omni(bp(0.1, 0.2, 1.5), Color(1.0, 0.8, 0.62), 0.2, 6.5, false, 0.9)
 	# probe phan xa cho guong tu, mat ban, chai nuoc
 	var rp := ReflectionProbe.new()
 	rp.position = Vector3(0.0, 1.35, 0.0)
@@ -196,7 +231,7 @@ func _build_interactables() -> void:
 	its["bill"] = add_it("bill", 1.68, 1.42, 0.80, 0.22, 0.2, 0.1, "Xem hóa đơn tiền nhà", _on_bill)
 	its["notice"] = add_it("notice", 1.88, 1.26, 0.80, 0.22, 0.2, 0.1, "Xem thông báo của chủ nhà", _on_notice)
 	its["papers"] = add_it("papers", 1.84, 0.34, 0.80, 0.26, 0.3, 0.1, "Xem giấy tờ công việc", _on_papers)
-	wallet_it = add_it("wallet", 1.58, 1.2, 0.80, 0.22, 0.2, 0.1, "Xem ví tiền", _on_wallet)
+	wallet_it = add_it("wallet", 1.58, 1.2, 0.80, 0.22, 0.2, 0.1, "Lấy ví tiền", _on_wallet)
 	its["wallet"] = wallet_it
 	phone_it = add_it("phone", 1.6, 0.95, 0.80, 0.24, 0.26, 0.1, "Xem điện thoại", _on_phone)
 	its["phone"] = phone_it
@@ -291,19 +326,13 @@ func _on_wallet() -> void:
 	_count("wallet")
 	if not Game.get_flag("has_wallet"):
 		Game.set_flag("has_wallet")
-		Game.complete_objective("wallet")
-		Game.toast("Đã lấy ví")
-	var res: Dictionary = await Game.wallet(Game.get_flag("has_money"), Game.get_flag("has_idcard"))
-	if res.get("has_money", false) and not Game.get_flag("has_money"):
 		Game.set_flag("has_money")
-		Game.complete_objective("money")
-		Game.toast("Đã lấy tiền mặt")
-	if res.get("has_id", false) and not Game.get_flag("has_idcard"):
 		Game.set_flag("has_idcard")
+		Game.complete_objective("wallet")
+		Game.complete_objective("money")
 		Game.complete_objective("idcard")
-		Game.toast("Đã lấy giấy tờ tùy thân")
-	if Game.get_flag("has_money") and Game.get_flag("has_idcard"):
 		_hide_wallet()
+		Game.toast("Đã lấy ví tiền")
 	_after_interaction()
 
 
@@ -366,9 +395,7 @@ func _answer_call() -> void:
 	Audio.set_loop_volume("room_bgm", -12.0, 2.2)
 	Game.set_flag("call_done")
 	Game.set_objectives([
-		["wallet", "Lấy ví", Game.get_flag("has_wallet")],
-		["idcard", "Lấy giấy tờ tùy thân", Game.get_flag("has_idcard")],
-		["money", "Lấy tiền mặt", Game.get_flag("has_money")],
+		["wallet", "Lấy ví tiền", Game.get_flag("has_wallet")],
 		["phone", "Lấy điện thoại", Game.get_flag("has_phone")],
 		["door", "Đóng cửa phòng trọ", false],
 	])

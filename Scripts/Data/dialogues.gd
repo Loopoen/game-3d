@@ -78,13 +78,13 @@ static func arrive() -> Array:
 
 static func enter_home_thought() -> Array:
 	return [
-		think("Cửa nhà chỉ khép hờ, đèn gian giữa vẫn để sáng chờ mình về.\nMẹ đang túc trực trên viện với ba rồi... Mình mang hành lý vào phòng ngủ của mình cất trước đã."),
+		think("Cửa nhà chỉ khép hờ, bên trong tối om chỉ còn hai ngọn đèn thờ đỏ leo lét.\nMình bật công tắc đèn ngay cạnh cửa lên rồi đi theo hành lang bên trái vào phòng cất hành lý trước đã."),
 	]
 
 
 static func put_luggage_done() -> Array:
 	return [
-		think("Đặt chiếc ba lô xuống kệ mới thấy hai vai rã rời sau cả chặng đường đêm."),
+		think("Đặt chiếc ba lô lên kệ và để sẵn chiếc nón bảo hiểm trên bàn học, hai vai mới thấy rã rời sau cả chặng đường đêm."),
 	]
 
 
@@ -93,27 +93,66 @@ static func mom_call_home() -> Array:
 		phone("Mẹ", "Hạnh hả con? Xe ông Long chở về tới nhà chưa?"),
 		say("Hạnh", "Dạ con vừa vào nhà, mới cất hành lý trong phòng xong. Khuya rồi mẹ ở trên viện với ba chưa nghỉ ạ?"),
 		phone("Mẹ", "Mẹ thức canh chai dịch truyền cho ba mày, đêm nay mẹ ở lại trên bệnh viện luôn."),
-		phone("Mẹ", "Ở nhà một mình nhớ ra đóng kỹ cửa nhà chính, cài then gỗ lại cẩn thận nghe chưa."),
-		say("Hạnh", "Dạ, tí con ra cài cửa ngay."),
-		phone("Mẹ", "Dưới bếp trong lồng bàn mẹ có phần cơm với đĩa cá kho đấy, xuống ăn tạm mấy miếng cho ấm bụng chứ đi xe đêm lạnh."),
-		phone("Mẹ", "Ăn xong thì đi ngủ sớm đi con. Mẹ dặn ông Long rồi, sáng mai đúng 5 giờ ông ấy chạy xe qua đón con lên bệnh viện thăm ba."),
+		phone("Mẹ", "Ở nhà một mình nhớ ra đóng kỹ cổng ngoài sân rồi đóng cửa nhà chính, cài then gỗ lại cẩn thận nghe chưa."),
+		say("Hạnh", "Dạ, tí con ra đóng cổng với cài cửa ngay."),
+		phone("Mẹ", "Dưới bếp trong lồng bàn mẹ có phần cơm với đĩa cá kho đấy, xuống ăn tạm mấy miếng cho ấm bụng chứ đi xe đêm lạnh. Ăn xong nhớ mang chén bát ra chỗ rửa chén rửa sạch sẽ để khỏi kiến."),
+		phone("Mẹ", "Rồi đi ngủ sớm đi con. Mẹ dặn ông Long rồi, sáng mai đúng 5 giờ ông ấy chạy xe qua đón con lên bệnh viện thăm ba."),
 		say("Hạnh", "Dạ con nhớ rồi. Mẹ trên đó cũng tranh thủ chợp mắt một chút nhé."),
-		phone("Mẹ", "Ừ, đóng cửa nẻo rồi ăn cơm đi con. Mẹ cúp máy đây."),
+		phone("Mẹ", "Ừ, đóng cổng đóng cửa rồi ăn cơm đi con. Mẹ cúp máy đây."),
 		narr("Cuộc gọi kết thúc."),
+	]
+
+
+static func close_gate_done() -> Array:
+	return [
+		narr("Hai cánh cổng sắt khép lại, Hạnh quấn dây xích sắt và bấm ổ khóa lại cẩn thận giữa màn đêm yên ắng."),
 	]
 
 
 static func close_main_door_done() -> Array:
 	return [
-		narr("Hai cánh cửa bức bàn khép chặt, thanh then gỗ lim cài ngang vững chãi ngăn hẳn gió lạnh ngoài hiên."),
+		narr("Hai cánh cửa nhà chính khép chặt, Hạnh vặn ổ khóa hiện đại và gài chốt an toàn chắc chắn ngăn hẳn gió lạnh ngoài hiên."),
+	]
+
+
+static func parents_door_locked() -> Array:
+	return [
+		narr("Cửa phòng ngủ của ba mẹ đã được khóa ổ đồng từ bên ngoài."),
+		think("Trước lúc lên viện trông ba chắc mẹ đã khóa cẩn thận rồi. Tạm thời mình không vào làm xáo trộn đồ đạc trong này."),
+	]
+
+
+static func brother_door_locked() -> Array:
+	return [
+		narr("Cửa phòng ngủ của anh Quý bị gài chốt sắt và khóa chặt từ bên ngoài."),
+		think("Từ hồi anh trai dọn ra trông trại bò, căn phòng cuối hành lang này lúc nào cũng khóa chốt im ỉm như vậy."),
 	]
 
 
 static func eat_mom_dinner() -> Array:
 	return [
 		think("Mâm cơm mẹ để phần dưới lồng bàn: bát cơm trắng đầy, đĩa cá kho tiêu với tô canh rau vẫn được đậy kỹ."),
-		narr("Hạnh ngồi xuống bàn gỗ, lặng lẽ ăn hết phần cơm mẹ chuẩn bị cho ấm bụng."),
-		think("Cơm quê mẹ nấu lúc nào cũng vừa miệng... Ăn xong nhẹ cả người."),
+		narr("Hạnh ngồi xuống bàn gỗ, lặng lẽ ăn hết phần cơm mẹ chuẩn bị cho ấm bụng rồi gom chén đũa lại."),
+		think("Cơm quê mẹ nấu lúc nào cũng vừa miệng... Mình mang chén bát ra chỗ rửa chén ngay góc bếp rửa sạch đã."),
+	]
+
+
+static func kitchen_sink_idle() -> Array:
+	return [
+		narr("Khu vực rửa chén lát gạch sạch sẽ với bồn inox, vòi nước và kệ úp chén xếp gọn ngay góc bếp."),
+	]
+
+
+static func wash_dishes_done() -> Array:
+	return [
+		narr("Hạnh vặn vòi nước, tráng sạch chén đũa với nước rửa chén rồi úp ngay ngắn lên kệ ráo nước."),
+		think("Xong xuôi sạch sẽ rồi. Kiểm tra lại cửa nẻo ổn thỏa là mình có thể vào phòng ngủ tới 5 giờ sáng."),
+	]
+
+
+static func kitchen_sink_clean() -> Array:
+	return [
+		think("Chén bát đã rửa sạch và úp gọn trên kệ ráo nước rồi."),
 	]
 
 
@@ -209,7 +248,8 @@ static func home_wc_mirror() -> Array:
 
 static func wake_up_5am() -> Array:
 	return [
-		think("5 giờ sáng rồi... Ngoài đường đầu ngõ hình như đã nghe tiếng xe máy của bác Long nổ máy chờ sẵn."),
+		think("5 giờ sáng rồi... Ngoài đường đầu ngõ đã nghe tiếng xe máy của bác Long nổ máy chờ sẵn."),
+		think("Mình đội nón bảo hiểm đặt trên bàn từ tối qua, cầm theo điện thoại với ví tiền trên tủ đầu giường rồi ra đi cùng bác Long."),
 	]
 
 
@@ -270,31 +310,69 @@ static func father_leg() -> Array:
 
 static func father_deed() -> Array:
 	return [
-		say("Ông Phát", "Căn nhà dưới quê, cha cho mày."),
-		say("Hạnh", "Nhà nào ạ?"),
-		say("Ông Phát", "Nhà cha đang ở. Mày về ở với mẹ."),
-		say("Hạnh", "Sao tự nhiên cha lại cho con?"),
-		say("Ông Phát", "Cha già rồi. Sau này còn có chỗ mà ở."),
-		say("Ông Phát", "Quý có trại bò rồi. Cái nhà để cho mày."),
-		narr("Hạnh nhìn cuốn sổ đỏ. Đây là lần đầu tiên trong đời cha cho cô một thứ có giá trị."),
-		think("Tôi đã nghĩ ông ấy chẳng bao giờ nhớ mình có một đứa con gái.\nVậy mà lần đầu tiên, ông lại cho tôi một căn nhà."),
+		narr("Ông Phát yếu ớt đưa bàn tay gầy guộc, lạnh ngắt nắm lấy tay Hạnh, rồi đặt cuốn sổ đỏ lên lòng bàn tay cô."),
+		cue("hold_hand"),
+		say("Ông Phát", "Cái nhà đang ở, cha cho con. Về ở với mẹ."),
+		say("Hạnh", "Cha... sao tự nhiên cha lại cho con căn nhà?"),
+		say("Ông Phát", "Cha già rồi, sức không còn bao nhiêu. Mày ở thành phố thuê trọ khổ sở mãi làm gì..."),
+		say("Ông Phát", "Quý có trại bò rồi. Cái nhà gỗ dưới quê cha để lại cho mày. Về ở với mẹ cho đỡ hiu quạnh."),
+		narr("Bàn tay ông Phát siết nhẹ thêm một cái rồi buông lỏng. Đây là lần đầu tiên trong đời cha cho cô một thứ có giá trị — và cũng là lần đầu tiên giọng ông dịu lại đến thế."),
+	]
+
+
+static func hospital_mom_greet() -> Array:
+	return [
+		say("Mẹ", "Hạnh lên rồi hả con? Đêm qua ngủ có được chút nào không?"),
+		say("Hạnh", "Dạ con ngủ được một lát rồi bác Long chở lên ngay. Ba trong này sao rồi mẹ?"),
+		say("Mẹ", "Ba mày vừa tỉnh, hỏi con từ chiều hôm qua tới giờ. Cứ vào ngồi nói chuyện với ba đi, mẹ ra ngoài lấy phiếu thuốc với châm thêm bình nước sôi một lát."),
+		narr("Mẹ vỗ nhẹ lên vai Hạnh rồi lặng lẽ bước ra hành lang, khép hờ cánh cửa phòng 102 lại."),
+	]
+
+
+static func hospital_chart() -> Array:
+	return [
+		narr("Bảng hồ sơ bệnh án treo cuối giường: 'Trần Văn Phát — Suy kiệt, huyết áp thấp. Vết rạn xương cũ ở cẳng chân phải.'"),
+		think("Dưới góc phiếu có dòng ghi chú nhỏ bằng bút chì: 'Vết thương cũ không giống trượt ngã thông thường — bệnh nhân từ chối chụp lại.' Lạ thật..."),
 	]
 
 
 static func father_sign_prompt() -> Array:
 	return [
-		say("Ông Phát", "Ký đi con."),
-		say("Hạnh", "Con phải ký ở đây ạ?"),
-		say("Ông Phát", "Ừ. Ký tên mình."),
+		say("Ông Phát", "Ký vào tờ giấy này đi con."),
+		say("Hạnh", "Con phải ký ngay ở đây ạ?"),
+		say("Ông Phát", "Ừ. Ký tên mình vào... cho kịp làm thủ tục."),
+	]
+
+
+static func father_after_red_ink() -> Array:
+	return [
+		think("Khoan đã... Vừa rồi ngòi bút vừa rỉ ra mực đỏ phải không?!"),
+		narr("Hạnh chớp mắt nhìn lại trang giấy. Chữ ký của cô vẫn chỉ là nét mực xanh thẫm bình thường, không một vệt đỏ nào."),
+		think("Chắc tại đêm qua thiếu ngủ nên mình lại hoa mắt rồi..."),
 	]
 
 
 static func father_after_sign() -> Array:
 	return [
-		say("Ông Phát", "Tốt rồi."),
-		say("Hạnh", "Cha nghỉ đi. Con sẽ về với mẹ."),
-		narr("Ông Phát nhắm mắt. Hạnh cầm sổ đỏ."),
-		think("Tôi đã khóc. Không phải vì căn nhà.\nMà vì tôi nghĩ cuối cùng cha cũng đã coi tôi là con."),
+		say("Ông Phát", "Tốt rồi... Vậy là cha yên tâm rồi."),
+		say("Hạnh", "Cha nghỉ đi. Con sẽ thu xếp công việc rồi về ở với mẹ."),
+		narr("Ông Phát khẽ gật đầu, từ từ nhắm mắt lại. Hạnh ôm chặt cuốn sổ đỏ vào ngực, nước mắt cứ thế trào ra."),
+		think("Tôi đã khóc. Không phải vì căn nhà.\nMà vì tôi tưởng cuối cùng cha đã thay đổi — cuối cùng ông cũng đã coi tôi là con gái."),
+	]
+
+
+static func epilogue_resign() -> Array:
+	return [
+		narr("Ba ngày sau, Hạnh quay lại thành phố. Cô đặt lá đơn xin nghỉ việc lên bàn trưởng phòng, thu gọn mấy thùng giấy đồ đạc cũ trong căn phòng trọ chật hẹp và trả lại chìa khóa cho chủ nhà."),
+		think("Không còn những đêm mưa nằm nghe tiếng quạt máy kẽo kẹt và tờ hóa đơn tiền nhà dán trên tường nữa.\nMình thực sự có một mái nhà để trở về rồi."),
+	]
+
+
+static func epilogue_move_home() -> Array:
+	return [
+		narr("Một tuần sau, Hạnh chính thức dọn về quê sống cùng mẹ trong ngôi nhà gỗ ba gian."),
+		think("Tôi đã tin rằng chuỗi ngày cũ đã khép lại, rằng cha thực sự đã thay đổi."),
+		think("Nhưng lúc đó... tôi không hề biết, cánh cửa phòng ba mẹ và căn phòng khóa chốt cuối hành lang vẫn còn giấu điều gì phía sau nét chữ ký hôm ấy."),
 	]
 
 

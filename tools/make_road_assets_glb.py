@@ -275,7 +275,10 @@ def build_motorbike_glb():
     B.add_mat("dr_jacket", _s2l(1.0, 1.0, 1.0), rough=0.82, tex_file="tex_driver_jacket.png")
     B.add_mat("dr_collar", _s2l(0.20, 0.24, 0.18), rough=0.86)
     B.add_mat("dr_pants", _s2l(0.13, 0.15, 0.20), rough=0.88)
-    B.add_mat("dr_skin", _s2l(0.64, 0.49, 0.37), rough=0.80)
+    B.add_mat("dr_skin", _s2l(0.66, 0.50, 0.38), rough=0.78)
+    B.add_mat("dr_skin_dark", _s2l(0.48, 0.34, 0.24), rough=0.82)
+    B.add_mat("dr_lip", _s2l(0.54, 0.30, 0.26), rough=0.72)
+    B.add_mat("dr_eye_white", _s2l(0.92, 0.91, 0.88), rough=0.35)
     B.add_mat("dr_hair", _s2l(0.12, 0.11, 0.10), rough=0.88)
     B.add_mat("dr_helmet", _s2l(0.16, 0.24, 0.36), rough=0.28, metal=0.12)
     B.add_mat("dr_strap", _s2l(0.08, 0.08, 0.09), rough=0.75)
@@ -368,16 +371,36 @@ def build_motorbike_glb():
         DR.limb("dr_jacket", elb, hand, 0.050, 0.040, segs=12, tile=0.45)
         DR.ellipsoid("dr_skin", (0.042, 0.035, 0.048), hand, segs=10, rings=6)
 
-    # Dau, toc gay, tai & Mu bao hiem 3/4 co vien cao su + quai deo
-    DR.ellipsoid("dr_skin", (0.096, 0.115, 0.104), (0.0, 1.57, -0.11), segs=16, rings=10)
-    DR.ellipsoid("dr_hair", (0.098, 0.085, 0.102), (0.0, 1.56, -0.08), segs=14, rings=8)
+    # Dau, khuon mat chi tiet (mat, long may, mui, ria mep, moi, cam), toc gay, tai & Mu bao hiem 3/4
+    DR.ellipsoid("dr_skin", (0.095, 0.114, 0.104), (0.0, 1.572, -0.112), segs=18, rings=12)
+    DR.ellipsoid("dr_skin", (0.064, 0.044, 0.068), (0.0, 1.494, -0.126), segs=14, rings=8)  # ham & cam thon gon
+    DR.ellipsoid("dr_hair", (0.098, 0.088, 0.096), (0.0, 1.574, -0.074), segs=14, rings=8)  # toc gay & hai ben
     for sx in (-1.0, 1.0):
-        DR.ellipsoid("dr_skin", (0.018, 0.034, 0.024), (sx * 0.096, 1.56, -0.10), segs=8, rings=6)
-        DR.limb("dr_strap", (sx * 0.092, 1.55, -0.11), (sx * 0.045, 1.46, -0.13), 0.006, segs=6)
-    DR.ellipsoid("dr_helmet", (0.126, 0.122, 0.136), (0.0, 1.615, -0.105), segs=18, rings=12)
-    DR.torus("bk_black", 0.122, 0.010, (0.0, 1.565, -0.105), rot=(0.14, 0.0, 0.0), major_segs=18, minor_segs=6)
-    DR.box("bk_black", (0.19, 0.018, 0.08), (0.0, 1.635, -0.225), rot=(0.18, 0.0, 0.0))  # luoi trai mu
-    DR.box("bk_plate", (0.065, 0.024, 0.008), (0.0, 1.585, 0.028))  # tem phan quang sau mu
+        # Tai, mai toc & quai deo mu
+        DR.ellipsoid("dr_skin", (0.018, 0.034, 0.024), (sx * 0.096, 1.565, -0.102), segs=8, rings=6)
+        DR.box("dr_hair", (0.016, 0.042, 0.028), (sx * 0.090, 1.584, -0.122))
+        DR.limb("dr_strap", (sx * 0.092, 1.560, -0.112), (sx * 0.038, 1.462, -0.145), 0.006, segs=6)
+        # Mat (mi tren, long trang, con nguoi) & long may
+        DR.ellipsoid("dr_skin_dark", (0.021, 0.009, 0.012), (sx * 0.035, 1.589, -0.200), segs=10, rings=6)
+        DR.ellipsoid("dr_eye_white", (0.017, 0.010, 0.011), (sx * 0.035, 1.581, -0.202), segs=10, rings=6)
+        DR.ellipsoid("bk_black", (0.009, 0.009, 0.008), (sx * 0.035, 1.581, -0.209), segs=10, rings=6)
+        DR.box("dr_hair", (0.034, 0.0085, 0.012), (sx * 0.036, 1.604, -0.204), rot=(0.0, sx * -0.12, sx * -0.08))
+        # Canh mui & ria mep bac trung nien
+        DR.ellipsoid("dr_skin_dark", (0.007, 0.005, 0.007), (sx * 0.010, 1.545, -0.220), segs=8, rings=4)
+        DR.ellipsoid("dr_hair", (0.022, 0.007, 0.010), (sx * 0.015, 1.531, -0.213), rot=(0.0, sx * -0.20, sx * -0.14), segs=10, rings=6)
+    # Song mui, dau mui & moi
+    DR.limb("dr_skin", (0.0, 1.588, -0.207), (0.0, 1.552, -0.224), 0.011, 0.014, segs=10)
+    DR.ellipsoid("dr_skin", (0.015, 0.011, 0.013), (0.0, 1.550, -0.223), segs=10, rings=6)
+    DR.ellipsoid("dr_lip", (0.022, 0.0065, 0.010), (0.0, 1.519, -0.208), segs=10, rings=6)
+    DR.ellipsoid("dr_lip", (0.019, 0.0065, 0.009), (0.0, 1.512, -0.206), segs=10, rings=6)
+    DR.box("dr_skin_dark", (0.034, 0.003, 0.006), (0.0, 1.515, -0.214))
+    DR.box("dr_strap", (0.072, 0.012, 0.016), (0.0, 1.460, -0.148))  # khoa quai duoi cam
+    # Mu bao hiem 3/4 om gon tren tran & sau gay (khong che long may & mat)
+    DR.ellipsoid("dr_helmet", (0.116, 0.084, 0.120), (0.0, 1.662, -0.098), rot=(0.14, 0.0, 0.0), segs=18, rings=12)
+    DR.ellipsoid("dr_helmet", (0.114, 0.096, 0.086), (0.0, 1.594, -0.056), segs=16, rings=10)
+    DR.torus("bk_black", 0.114, 0.0085, (0.0, 1.638, -0.098), rot=(0.16, 0.0, 0.0), major_segs=18, minor_segs=6)
+    DR.box("bk_black", (0.165, 0.013, 0.068), (0.0, 1.646, -0.222), rot=(0.18, 0.0, 0.0))  # luoi trai mu
+    DR.box("bk_plate", (0.065, 0.024, 0.008), (0.0, 1.596, 0.032))  # tem phan quang sau mu
 
     B.add_marker("MARK_Seat", (-0.23, 1.68, 0.64))
     B.add_marker("MARK_Headlight", (0.0, 0.93, -0.66))

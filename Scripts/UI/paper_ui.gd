@@ -25,6 +25,18 @@ var _captions: Array = []
 var _idx: int = 0
 var _ink_mat: ShaderMaterial
 var _wallet := {"has_money": false, "has_id": false}
+var _sign_overlay: Control
+var _sign_btns: HBoxContainer
+var _sign_btn_ok: Button
+var _sign_btn_clear: Button
+var _sign_strokes: Array = []
+var _sign_drawing: bool = false
+var _sign_len: float = 0.0
+var _sign_pen_pos: Vector2 = Vector2(360, 460)
+var _sign_red_triggered: bool = false
+var _sign_red_timer: float = 0.0
+var _sign_red_pos: Vector2 = Vector2.ZERO
+const SIGN_BOX := Rect2(225, 415, 330, 125)
 
 
 func _ready() -> void:
@@ -77,6 +89,30 @@ func _ready() -> void:
 	_ink_mat.set_shader_parameter("progress", 0.0)
 	ink.material = _ink_mat
 	holder.add_child(ink)
+
+	# ---- lop ky ten tuong tac bang chuot (ngoi but ri muc do trong 0.5 giay)
+	_sign_overlay = Control.new()
+	UiKit.full_rect(_sign_overlay)
+	_sign_overlay.visible = false
+	_sign_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_sign_overlay.draw.connect(_draw_sign_overlay)
+	_sign_overlay.gui_input.connect(_on_sign_gui_input)
+	holder.add_child(_sign_overlay)
+
+	_sign_btns = HBoxContainer.new()
+	_sign_btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	_sign_btns.add_theme_constant_override("separation", 18)
+	_sign_btns.visible = false
+	vb.add_child(_sign_btns)
+	_sign_btn_clear = UiKit.button("Ký lại", 19, 150)
+	_sign_btn_clear.focus_mode = Control.FOCUS_NONE
+	_sign_btn_clear.pressed.connect(_clear_sign)
+	_sign_btns.add_child(_sign_btn_clear)
+	_sign_btn_ok = UiKit.button("Hoàn tất ký tên  [E]", 20, 260)
+	_sign_btn_ok.focus_mode = Control.FOCUS_NONE
+	_sign_btn_ok.disabled = true
+	_sign_btn_ok.pressed.connect(_confirm_sign)
+	_sign_btns.add_child(_sign_btn_ok)
 
 	# ---- vi tien
 	wallet_root = VBoxContainer.new()
@@ -140,8 +176,20 @@ func _thumb(path: String, sz: Vector2) -> TextureRect:
 	return t
 
 
+func _process(delta: float) -> void:
+	if _mode == "sign" and _active and _sign_red_timer > 0.0:
+		_sign_red_timer = maxf(0.0, _sign_red_timer - delta)
+		if _sign_overlay != null:
+			_sign_overlay.queue_redraw()
+
+
 func _input(event: InputEvent) -> void:
 	if not _active:
+		return
+	if _mode == "sign":
+		if event.is_action_pressed("advance") and _sign_len >= 120.0:
+			_confirm_sign()
+			get_viewport().set_input_as_handled()
 		return
 	if _mode == "view":
 		if event.is_action_pressed("flip") and _pages.size() > 1:
@@ -264,5 +312,131 @@ func _set_ink(v: float) -> void:
 func sign_end() -> void:
 	visible = false
 	ink.visible = false
+	if _sign_overlay != null:
+		_sign_overlay.visible = false
+	if _sign_btns != null:
+		_sign_btns.visible = false
 	image.texture = null
 	dim.color = Color(0, 0, 0, 0.88)
+
+
+func sign_interactive() -> void:
+	_mode = "sign"
+	_active = true
+	_sign_strokes.clear()
+	_sign_drawing = false
+	_sign_len = 0.0
+	_sign_red_triggered = false
+	_sign_red_timer = 0.0
+	_sign_pen_pos = SIGN_BOX.get_center()
+	visible = true
+	set_process(true)
+	set_process_input(true)
+	title_label.text = "Giấy chuyển nhượng quyền sử dụng nhà đất"
+	title_label.visible = true
+	holder.visible = true
+	wallet_root.visible = false
+	ink.visible = false
+	image.texture = load("res://Assets/Textures/doc_sign_paper.png")
+	_sign_overlay.visible = true
+	_sign_btns.visible = true
+	_sign_btn_ok.disabled = true
+	caption_label.text = "Giữ chuột trái và kéo trong khung ký tên bên dưới để tự tay ký tên mình."
+	hint_label.text = "Giữ chuột trái: Ký tên     ·     Nhấn [Hoàn tất ký tên] hoặc [E] sau khi ký xong"
+	dim.color = Color(0, 0, 0, 0.92)
+	_sign_overlay.queue_redraw()
+	await _closed
+	_active = false
+	set_process(false)
+	set_process_input(false)
+	sign_end()
+
+
+func _clear_sign() -> void:
+	_sign_strokes.clear()
+	_sign_len = 0.0
+	_sign_btn_ok.disabled = true
+	_sign_overlay.queue_redraw()
+	Audio.play("click", -14.0, 0.9)
+
+
+func _confirm_sign() -> void:
+	if _sign_len < 120.0:
+		return
+	Audio.play("click", -10.0, 1.05)
+	_closed.emit()
+
+
+func _on_sign_gui_input(event: InputEvent) -> void:
+	if _mode != "sign" or not _active:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var mb := event as InputEventMouseButton
+		_sign_pen_pos = mb.position
+		if mb.pressed and SIGN_BOX.grow(28.0).has_point(mb.position):
+			_sign_drawing = true
+			_sign_strokes.append([mb.position])
+			_sign_overlay.queue_redraw()
+		elif not mb.pressed:
+			_sign_drawing = false
+			_sign_overlay.queue_redraw()
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		_sign_pen_pos = mm.position
+		if _sign_drawing and not _sign_strokes.is_empty():
+			var pt := Vector2(
+				clampf(mm.position.x, SIGN_BOX.position.x - 16.0, SIGN_BOX.end.x + 16.0),
+				clampf(mm.position.y, SIGN_BOX.position.y - 16.0, SIGN_BOX.end.y + 16.0)
+			)
+			var cur: Array = _sign_strokes[_sign_strokes.size() - 1]
+			var last_pt: Vector2 = cur[cur.size() - 1]
+			var seg_len := last_pt.distance_to(pt)
+			if seg_len >= 2.5:
+				cur.append(pt)
+				_sign_len += seg_len
+				# Khi da ky duoc mot doan -> Ngoi but bat ngo ri muc do trong dung 0.5 giay!
+				if not _sign_red_triggered and _sign_len >= 95.0:
+					_sign_red_triggered = true
+					_sign_red_timer = 0.50
+					_sign_red_pos = pt
+					Audio.play("heartbeat", -5.0, 0.85)
+				if _sign_len >= 120.0 and _sign_btn_ok.disabled:
+					_sign_btn_ok.disabled = false
+				_sign_overlay.queue_redraw()
+		else:
+			_sign_overlay.queue_redraw()
+
+
+func _draw_sign_overlay() -> void:
+	if _mode != "sign":
+		return
+	var red_ratio := clampf(_sign_red_timer / 0.50, 0.0, 1.0)
+	var border_col := Color(0.76, 0.14, 0.12, 0.85) if red_ratio > 0.0 else Color(0.72, 0.58, 0.34, 0.55)
+	_sign_overlay.draw_rect(SIGN_BOX, Color(0.98, 0.96, 0.90, 0.10), true)
+	_sign_overlay.draw_rect(SIGN_BOX, border_col, false, 2.0)
+
+	# Mau muc binh thuong xanh dam -> chuyen do tham trong 0.5s khi ngoi but ri muc do
+	var base_ink := Color(0.08, 0.15, 0.36, 0.95)
+	var red_ink := Color(0.76, 0.03, 0.04, 0.98)
+	var ink_col := base_ink.lerp(red_ink, red_ratio)
+	for st in _sign_strokes:
+		if st.size() >= 2:
+			for i in range(st.size() - 1):
+				_sign_overlay.draw_line(st[i], st[i + 1], ink_col, 3.2, true)
+		elif st.size() == 1:
+			_sign_overlay.draw_circle(st[0], 1.8, ink_col)
+
+	# Giot muc do tham ri tu ngoi but lan nhe ra giay trong 0.5 giay roi bien mat nhu ao giac
+	if red_ratio > 0.0:
+		var r_drop := 5.0 + (1.0 - red_ratio) * 14.0
+		_sign_overlay.draw_circle(_sign_red_pos, r_drop, Color(0.72, 0.02, 0.03, 0.42 * red_ratio))
+		_sign_overlay.draw_circle(_sign_red_pos, r_drop * 0.48, Color(0.84, 0.04, 0.04, 0.85 * red_ratio))
+
+	# Hinh cay but muc theo con tro chuot
+	if SIGN_BOX.grow(50.0).has_point(_sign_pen_pos):
+		var p0 := _sign_pen_pos
+		var p_body := p0 + Vector2(36.0, -48.0)
+		var nib_col := red_ink if red_ratio > 0.0 else Color(0.75, 0.78, 0.82, 0.95)
+		_sign_overlay.draw_line(p0, p0 + Vector2(9.0, -12.0), nib_col, 3.5, true)
+		_sign_overlay.draw_line(p0 + Vector2(8.0, -11.0), p_body, Color(0.10, 0.16, 0.34, 0.95), 7.5, true)
+		_sign_overlay.draw_circle(p0, 2.4, ink_col)

@@ -199,6 +199,12 @@ func wallet(has_money: bool, has_id: bool) -> Dictionary:
 	return res
 
 
+func sign_deed() -> void:
+	var prev := _begin_modal("sign")
+	await ui.paper.sign_interactive()
+	_end_modal(prev)
+
+
 func phone_message(sender: String, time_text: String, lines: Array) -> void:
 	var prev := _begin_modal("phone")
 	await ui.phone.show_message(sender, time_text, lines)
